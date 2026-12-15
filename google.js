@@ -54,27 +54,53 @@ export async function index(token) {
   } while (page);
   return keys;
 }
-export function person({ email, name, phone, url, company, title }) {
+function numbers(row) {
+  return [
+    ["work", row.phone],
+    ["mobile", row.mobile],
+    ["workFax", row.fax],
+  ]
+    .filter(([, value]) => value)
+    .map(([type, value]) => ({ type, value }));
+}
+export function person(row) {
+  const { email, firstName, lastName, address, url, company, title } = row;
+  const phones = numbers(row);
   if (
     (email && !valid(email)) ||
-    (!email && !phone) ||
-    (phone && !/^\+[1-9]\d{6,14}$/.test(phone))
+    (!email && !phones.length) ||
+    phones.some((p) => !/^\+[1-9]\d{6,14}$/.test(p.value))
   )
     throw Error("Check email or international phone");
   if (url && !/^https?:\/\/[^\s]+$/i.test(url)) throw Error("Check website");
   return {
     emailAddresses: email ? [{ value: email }] : undefined,
-    names: name ? [{ unstructuredName: name }] : undefined,
-    phoneNumbers: phone ? [{ value: phone }] : undefined,
+    names:
+      firstName || lastName
+        ? [
+            {
+              givenName: firstName || undefined,
+              familyName: lastName || undefined,
+            },
+          ]
+        : undefined,
+    addresses: address
+      ? [{ formattedValue: address, type: "work" }]
+      : undefined,
+    phoneNumbers: phones.length ? phones : undefined,
     urls: url ? [{ value: url }] : undefined,
     organizations: company || title ? [{ name: company, title }] : undefined,
   };
 }
 export async function create(token, row, keys) {
-  if (keys.has(row.email) || (!row.email && keys.has(row.phone))) return false;
+  if (
+    keys.has(row.email) ||
+    (!row.email && numbers(row).some((n) => keys.has(n.value)))
+  )
+    return false;
   const result = await request(token, people + ":createContact", person(row));
   if (row.email) remember(keys, row.email, result.resourceName);
-  if (row.phone) remember(keys, row.phone, result.resourceName);
+  for (const n of numbers(row)) remember(keys, n.value, result.resourceName);
   return true;
 }
 
@@ -87,7 +113,13 @@ export async function fillMissing(token, row, keys) {
   const resource = keys.get(row.email);
   if (!resource || !/^people\/[\w-]+$/.test(resource)) return false;
   const path = "https://people.googleapis.com/v1/" + resource;
-  const fields = ["names", "phoneNumbers", "urls", "organizations"];
+  const fields = [
+    "names",
+    "addresses",
+    "phoneNumbers",
+    "urls",
+    "organizations",
+  ];
   const current = await request(
     token,
     path + "?personFields=metadata,emailAddresses," + fields.join(","),
@@ -100,6 +132,27 @@ export async function fillMissing(token, row, keys) {
   const missing = fields.filter(
     (key) => candidate[key] && !current[key]?.length,
   );
+  // People replaces the full phone array. Retain the contact's existing values
+  // when adding a previously absent type, and never copy directory/profile data.
+  const existing = current.phoneNumbers || [];
+  if (existing.length && candidate.phoneNumbers) {
+    const extra = candidate.phoneNumbers.filter(
+      (n) =>
+        !existing.some(
+          (p) => p.type === n.type || (p.canonicalForm || p.value) === n.value,
+        ),
+    );
+    if (
+      extra.length &&
+      existing.every((p) => p.metadata?.source?.type === "CONTACT")
+    ) {
+      candidate.phoneNumbers = [
+        ...existing.map(({ value, type }) => ({ value, type })),
+        ...extra,
+      ];
+      missing.push("phoneNumbers");
+    }
+  }
   if (!missing.length) return false;
   const source = current.metadata?.sources?.find((x) => x.type === "CONTACT");
   if (!source?.etag) throw Error("Missing contact version");
