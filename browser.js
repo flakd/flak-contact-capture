@@ -24,6 +24,34 @@ try {
   page.on("pageerror", console.error);
   await page.goto(new URL("panel.html", worker.url()).href);
   await page.waitForSelector("#status:not(:empty)");
+  const example =
+    "Jonathan Smith\nDirector of Strategic Partnerships\nAcme Corporation\njonathan.smith@example.com\n+1 (212) 555-0147\nhttps://www.example.com";
+  await page.fill("#clip", example);
+  for (const [round, expected] of [
+    [1, "new in review"],
+    [2, "already in review"],
+    [3, "already in review"],
+    [4, "new in review"],
+  ]) {
+    if (round === 4) {
+      await page.click("#clear");
+      await page.waitForSelector("fieldset", { state: "detached" });
+    }
+    await page.click("#parse");
+    await page
+      .getByText(new RegExp("Capture " + round + ".*" + expected))
+      .waitFor();
+    assert.equal(await page.locator("fieldset").count(), 1);
+    assert.equal(
+      await page.inputValue("[name=email]"),
+      "jonathan.smith@example.com",
+    );
+  }
+  await page.click("#clear");
+  await page.waitForSelector("fieldset", { state: "detached" });
+  console.log(
+    "Repeated extraction, duplicate feedback and re-extraction after clear passed",
+  );
   await page.fill("#clip", "Jane Doe\njane@example.org\n+1 212 555 0100");
   await page.click("#parse");
   await page.waitForSelector("fieldset");
@@ -88,6 +116,38 @@ try {
   await page
     .evaluate(() => chrome.runtime.sendMessage({ type: "clear", revision: 0 }))
     .then((r) => assert.match(r.status, /Queue changed/));
+  await until(async () => !(await chrome.storage.session.get()).rows.length);
+  await mail.bringToFront();
+  await page.evaluate(() => document.querySelector("#rescan").click());
+  await page.getByText("Review · 4").waitFor();
+  assert.equal(await worker.evaluate(() => writes.length), 4);
+  await page.click("#clear");
+  await page.getByText("Queue cleared").waitFor();
+  await mail.evaluate(() => {
+    location.hash = "inbox";
+    location.hash = "inbox/thread";
+  });
+  await until(async () =>
+    (await chrome.storage.session.get()).status.includes("Skipped 4"),
+  );
+  console.log("Manual review-only rescan and rapid Gmail reopen passed");
+  const countBefore = await worker.evaluate(
+    async () => (await chrome.storage.session.get()).captures,
+  );
+  await mail.evaluate(() => {
+    document.querySelector("[data-legacy-message-id]").dataset.legacyMessageId =
+      "abcdef012346";
+  });
+  await until(
+    async () =>
+      (await chrome.storage.session.get()).captures > 0 &&
+      (await chrome.storage.session.get()).status.includes("Skipped 4"),
+  );
+  await page.waitForFunction(
+    async (n) => (await chrome.storage.session.get()).captures > n,
+    countBefore,
+  );
+  console.log("Switching message IDs in a reused Gmail container passed");
   await mail.locator(".a3s").click({ clickCount: 3 });
   await until(
     async () =>
