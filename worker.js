@@ -34,6 +34,7 @@ async function persist(state) {
 async function handle(m, sender) {
   const state = await store.get({
     revision: 0,
+    captures: 0,
     rows: [],
     auto: false,
     watch: false,
@@ -48,7 +49,22 @@ async function handle(m, sender) {
     state.error = false;
     let added = [],
       targets = [];
-    if (m.type === "gmail") {
+    if (m.type === "rescan") {
+      if (!state.watch)
+        throw Error("Click Connect Google to resume Gmail capture.");
+      const ids = await chrome.tabs
+        .sendMessage(m.tabId, { type: "expanded" })
+        .catch(() => {
+          throw Error("Refresh Gmail, then try Rescan Gmail again.");
+        });
+      if (!ids?.length)
+        throw Error(
+          "No expanded Gmail message found. Open the message and expand its body.",
+        );
+      const token = await tokenFor(state);
+      for (const id of ids) added.push(...(await message(token, id)));
+      added = merge([], added);
+    } else if (m.type === "gmail") {
       if (
         !state.watch ||
         new URL(sender.url).origin !== "https://mail.google.com"
@@ -89,7 +105,7 @@ async function handle(m, sender) {
         email,
         watch: true,
         auto: false,
-        status: "Connected. Reload Gmail.",
+        status: "Connected. Open a message or use Rescan Gmail.",
       });
     } else if (m.type === "pause") {
       state.auto = state.watch = false;
@@ -105,12 +121,23 @@ async function handle(m, sender) {
       state.rows = m.rows;
       targets = [...state.rows];
     } else throw Error("Unknown action");
-    if (["selection", "gmail", "copy", "highlight"].includes(m.type)) {
+    if (
+      ["selection", "gmail", "copy", "highlight", "rescan"].includes(m.type)
+    ) {
       const pending = new Set(state.rows.map((x) => x.email));
+      const before = state.rows.length;
       state.rows = merge(state.rows, added);
+      const fresh = state.rows.length - before;
+      const matched = added.length - fresh;
       state.status = added.length
-        ? "Collected " + added.length
-        : "No supported contacts";
+        ? [
+            fresh && fresh + " new in review",
+            matched && matched + " already in review (merged)",
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : "No contacts found. Include an email address or phone number.";
+      state.status = "Capture " + ++state.captures + " · " + state.status;
       // Never silently save data from a previous review or ambiguous phone-only text.
       if (state.auto && ["copy", "gmail"].includes(m.type))
         targets = added.filter((x) => x.email && !pending.has(x.email));
