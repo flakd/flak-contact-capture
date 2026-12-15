@@ -1,0 +1,100 @@
+const el = (id) => document.getElementById(id);
+let revision, origin, scriptId, enabled;
+function status(text, error = false) {
+  el("status").textContent = text;
+  el("status").className = error ? "error" : "";
+}
+async function run(type, data = {}) {
+  try {
+    const state = await chrome.runtime.sendMessage({ type, ...data });
+    status(state.status, state.error);
+    if (!state.rows) return;
+    revision = state.revision;
+    el("profile").textContent =
+      (state.email || "Preview only") +
+      " · Gmail " +
+      (state.watch ? "on" : "off");
+    el("auto").checked = state.auto;
+    el("auto").disabled = !state.email;
+    el("count").textContent = "Review · " + state.rows.length;
+    el("save").disabled = !state.rows.length || !state.email;
+    el("rows").replaceChildren(...state.rows.map(card));
+  } catch (e) {
+    status(e.message, true);
+  }
+}
+function card(row) {
+  const box = document.createElement("fieldset");
+  const title = document.createElement("legend");
+  title.textContent = row.source || "Contact";
+  box.append(title);
+  for (const [name, label] of Object.entries({
+    email: "Email",
+    name: "Full name",
+    phone: "Phone (+country)",
+    company: "Company",
+    title: "Job title",
+    url: "Website",
+  })) {
+    const input = document.createElement("input");
+    input.name = name;
+    input.placeholder = label;
+    input.setAttribute("aria-label", label);
+    input.value = row[name] || "";
+    box.append(input);
+  }
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.textContent = "Exclude";
+  remove.onclick = () => box.remove();
+  box.append(remove);
+  return box;
+}
+for (const type of ["connect", "pause", "clear"])
+  el(type).onclick = () => run(type, { revision });
+el("auto").onchange = () => run("auto", { enabled: el("auto").checked });
+el("parse").onclick = () => run("selection", { text: el("clip").value });
+el("save").onclick = () => {
+  const rows = Array.from(document.querySelectorAll("fieldset"), (box) => {
+    const fields = Array.from(box.querySelectorAll("input"), (x) => [
+      x.name,
+      x.value.trim(),
+    ]);
+    const row = Object.fromEntries(fields);
+    row.email = row.email.toLowerCase();
+    return row;
+  });
+  run("save", { rows, revision, fill: el("fill").checked });
+};
+async function siteState() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!/^https?:/.test(tab.url)) {
+    el("site").disabled = true;
+    return;
+  }
+  origin = new URL(tab.url).origin + "/*";
+  scriptId = "copy-" + encodeURIComponent(origin);
+  enabled =
+    (await chrome.scripting.getRegisteredContentScripts({ ids: [scriptId] }))
+      .length > 0;
+  el("site").textContent =
+    (enabled ? "Disable" : "Enable") + " copy on " + new URL(tab.url).hostname;
+}
+el("site").onclick = async () => {
+  try {
+    if (enabled) {
+      await chrome.scripting.unregisterContentScripts({ ids: [scriptId] });
+      await chrome.permissions.remove({ origins: [origin] });
+    } else if (await chrome.permissions.request({ origins: [origin] })) {
+      await chrome.scripting.registerContentScripts([
+        { id: scriptId, matches: [origin], js: ["copy.js"] },
+      ]);
+    } else return;
+    await siteState();
+    status("Reload this page to apply.");
+  } catch (e) {
+    status(e.message, true);
+  }
+};
+siteState();
+run("read");
