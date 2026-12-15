@@ -1,12 +1,13 @@
-import { signature, merge } from "./parse.js";
+import { signature, merge, contactKey } from "./parse.js";
 import { index, create, message, fillMissing } from "./google.js";
 const store = chrome.storage.session;
 const popup = chrome.runtime.getURL("panel.html");
 chrome.runtime.onInstalled.addListener(() =>
   chrome.contextMenus.create({
     id: "collect",
-    title: "Review in Contact Capture",
-    contexts: ["selection"],
+    title: "Capture contact",
+    contexts: ["page", "selection", "link", "image"],
+    documentUrlPatterns: ["https://*/*", "http://*/*"],
   }),
 );
 let cache;
@@ -35,6 +36,7 @@ async function handle(m, sender) {
   const state = await store.get({
     revision: 0,
     captures: 0,
+    focus: [],
     rows: [],
     auto: false,
     watch: false,
@@ -49,7 +51,66 @@ async function handle(m, sender) {
     state.error = false;
     let added = [],
       targets = [];
-    if (m.type === "rescan") {
+    if (m.type === "context") {
+      state.focus = [];
+      const { info, tabId } = m;
+      const gmail = info.pageUrl?.startsWith("https://mail.google.com/");
+      let target;
+      if (gmail)
+        target = await chrome.tabs
+          .sendMessage(tabId, { type: "captureTarget" })
+          .catch(() => null);
+      // An already open tab can lack the updated content script. activeTab grants
+      // a one-time read of just the selection and expanded IDs on the clicked page.
+      if (!target && (gmail || info.selectionText)) {
+        const results = await chrome.scripting
+          .executeScript({
+            target: { tabId, frameIds: [info.frameId || 0] },
+            func: () => ({
+              text: window.getSelection()?.toString().slice(0, 4097),
+              ids: [...document.querySelectorAll("[data-legacy-message-id]")]
+                .filter((e) => e.querySelector(".a3s")?.getClientRects().length)
+                .map((e) => e.dataset.legacyMessageId),
+            }),
+          })
+          .catch(() => []);
+        target = results[0]?.result;
+      }
+      const text = info.selectionText ? target?.text || info.selectionText : "";
+      let details = text ? signature(text) : [];
+      const ids = gmail ? target?.ids || [] : [];
+      if (ids.length) {
+        const { token, email } = await auth(true);
+        if (state.email && email !== state.email)
+          throw Error("Account changed. Connect again.");
+        state.email = email;
+        state.watch = true;
+        for (const id of ids) added.push(...(await message(token, id)));
+        const senders = added.filter((x) => x.source === "from");
+        if (text && !details.length && senders.length === 1)
+          details = signature(text, senders[0].email);
+        if (!text && target?.marked && senders.length === 1) {
+          const parsed = signature(target.marked, senders[0].email);
+          if (
+            parsed.length === 1 &&
+            (!parsed[0].email || parsed[0].email === senders[0].email)
+          )
+            details = parsed;
+        }
+        if (senders.length === 1 && details.length === 1 && !details[0].email)
+          details[0].email = senders[0].email;
+      } else if (!text && /^mailto:/i.test(info.linkUrl || "")) {
+        added = signature(
+          decodeURIComponent(info.linkUrl.slice(7).split("?")[0]),
+        );
+      } else if (!text)
+        throw Error(
+          gmail
+            ? "Right-click inside an expanded Gmail message."
+            : "Highlight the contact details first, then right-click Capture contact.",
+        );
+      added = merge(added, details);
+    } else if (m.type === "rescan") {
       if (!state.watch)
         throw Error("Click Connect Google to resume Gmail capture.");
       const ids = await chrome.tabs
@@ -115,18 +176,38 @@ async function handle(m, sender) {
       state.auto = m.enabled;
       state.status = "Settings saved";
     } else if (m.type === "clear") {
-      state.rows = [];
-      state.status = "Queue cleared";
+      state.rows = m.review
+        ? state.rows.filter((x) => !state.focus.includes(contactKey(x)))
+        : [];
+      state.status = m.review ? "Capture cleared" : "Queue cleared";
     } else if (m.type === "save") {
-      state.rows = m.rows;
-      targets = [...state.rows];
+      if (!state.email) {
+        const profile = await auth(true);
+        state.email = profile.email;
+      }
+      const pending = m.review
+        ? state.rows.filter((x) => !state.focus.includes(contactKey(x)))
+        : [];
+      targets = m.rows;
+      state.rows = [...targets, ...pending];
+      if (m.review) state.focus = targets.map(contactKey);
     } else throw Error("Unknown action");
     if (
-      ["selection", "gmail", "copy", "highlight", "rescan"].includes(m.type)
+      ["selection", "gmail", "copy", "highlight", "rescan", "context"].includes(
+        m.type,
+      )
     ) {
       const pending = new Set(state.rows.map((x) => x.email));
       const before = state.rows.length;
       state.rows = merge(state.rows, added);
+      if (m.type === "context") {
+        const focus = new Set(added.map(contactKey));
+        state.focus = [...focus];
+        state.rows.sort(
+          (a, b) =>
+            Number(focus.has(contactKey(b))) - Number(focus.has(contactKey(a))),
+        );
+      }
       const fresh = state.rows.length - before;
       const matched = added.length - fresh;
       state.status = added.length
@@ -199,18 +280,40 @@ function enqueue(m, s) {
   tail = task.catch(() => {});
   return task;
 }
-chrome.contextMenus.onClicked.addListener((info) => {
-  if (info.menuItemId === "collect")
-    enqueue({ type: "selection", text: info.selectionText });
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId !== "collect") return;
+  // Queue first so the new window's initial read waits for the capture to finish.
+  enqueue({ type: "context", info, tabId: tab.id });
+  chrome.windows.create({
+    url: popup + "#capture",
+    type: "popup",
+    width: 550,
+    height: 760,
+    focused: true,
+  });
 });
 chrome.runtime.onMessage.addListener((m, s, reply) => {
   if (
     s.id !== chrome.runtime.id ||
-    (s.url !== popup && !["gmail", "copy", "highlight"].includes(m.type))
+    (s.url !== popup &&
+      s.url !== popup + "#capture" &&
+      !["gmail", "copy", "highlight"].includes(m.type))
   )
     return;
-  enqueue(m, s).then(reply, () =>
-    reply({ error: true, status: "Storage unavailable" }),
+  const review =
+    s.url === popup + "#capture" || (s.url === popup && m.review === true);
+  enqueue({ ...m, review }, s).then(
+    (state) => {
+      if (review && state?.rows)
+        reply({
+          ...state,
+          rows: state.rows.filter((row) =>
+            state.focus.includes(contactKey(row)),
+          ),
+        });
+      else reply(state);
+    },
+    () => reply({ error: true, status: "Storage unavailable" }),
   );
   return true;
 });
