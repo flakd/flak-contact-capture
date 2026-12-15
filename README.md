@@ -1,6 +1,16 @@
 # Contact Capture
 
-A local Chrome Manifest V3 extension for capturing Gmail participants and selected contact details. Version 0.1.1 is a private test build.
+A local Chrome Manifest V3 extension for capturing Gmail participants and selected contact details. Version 0.2.0 is a private test build.
+
+## Right-click capture
+
+After an update, reload Contact Capture at chrome://extensions and refresh already-open Gmail tabs once. Open a Gmail message and right-click inside its expanded body. Choose **Capture contact** from Chrome's menu. If Gmail shows its own menu, try a blank part of the message body. The extension opens a separate review window immediately and requests Google authorization when required. No toolbar, manual Connect or Rescan step is normally needed. A successful Gmail capture also resumes automatic header collection for the browser session. Review the displayed destination account before saving.
+
+The window shows participants for the clicked message. If the click cannot be tied to one message, it uses the expanded messages. Chrome may ask for consent on first use or when authorization expires. A manual capture queues results for review. Clicking Save writes the displayed contacts only. Existing automatic collection and auto-save settings still apply independently to message-open events.
+
+For signature details, highlight the signature first, or let the extension recognize one visible Gmail-marked signature outside quoted replies. A signature lacking an email can use a single sender. An automatically detected signature with a conflicting address is ignored. Signatures created in other clients often lack Gmail markup. Highlight them manually. On another webpage select the relevant text before right-clicking, or right-click an email link.
+
+Review first and last names, postal address, telephone, mobile, fax, email and website. Phone labels such as Tel, M, Cell and Fax determine the type. Unlabeled numbers default to telephone. Only the first number of each type is retained. Names and postal lines are heuristic, particularly for compound names and international addresses. Use international numbers with a leading plus when editing. No geocoding or remote signature parsing is used.
 
 ## Try without connecting
 
@@ -13,7 +23,7 @@ A local Chrome Manifest V3 extension for capturing Gmail participants and select
     +1 212 555 0100  
     https://example.org
 
-You can also select text on an ordinary webpage and right-click Review in Contact Capture. The badge shows pending rows. Open the popup to inspect them. For passive copy capture, open the popup on a trusted site, choose Enable copy, grant that site and reload. Disable it from the same site. Copy capture reads selected text during trusted copy events in the top frame. It skips editable controls and does not poll the system clipboard. Restricted pages, embedded frames, images and programmatic clipboard writes may not work.
+You can also select text on an ordinary webpage and right-click Capture contact. The review window opens automatically. For passive copy capture, open the popup on a trusted site, choose Enable copy, grant that site and reload. Disable it from the same site. Copy capture reads selected text during trusted copy events in the top frame. It skips editable controls and does not poll the system clipboard. Restricted pages, embedded frames, images and programmatic clipboard writes may not work.
 
 ## Enable private Google access
 
@@ -30,9 +40,9 @@ Open the extension from the Gmail tab. If Gmail shows off, click Connect Google.
 ## Daily use
 
 - Expand a Gmail message after connecting. The extension requests From, To, Cc and Bcc from Google for the message ID. Collapsed messages and mailbox history are outside the scan. Spam, trash and drafts are skipped. Only Bcc values returned to your account are available. Your own address, mailing lists and automated senders can be included.
-- Highlight a signature with the mouse inside Gmail to queue details for review. Include an email or phone. For a phone-only signature the extension tries the single From address. Check quoted or forwarded messages carefully. Multiple emails produce separate rows without assigning a shared name or phone. Parsing uses the first likely name, phone and HTTP(S) URL. Local numbers default to US. Edit company and job title manually.
+- Highlight a signature with the mouse inside Gmail to queue details for review. Include an email or phone. For a phone-only signature the extension tries the single From address. Check quoted or forwarded messages carefully. Multiple emails produce separate rows without assigning a shared name or phone. Parsing uses labeled phone types and normalizes bare website domains. Local numbers default to US. Edit company and job title manually.
 - Exclude unwanted rows and edit fields before saving. Edits are temporary until Save. Closing the popup or changing settings can discard unsaved edits. Reopen it if capture occurs while it is open.
-- Existing email matches are skipped by default. To enrich an existing contact, review the signature, check Fill empty fields and save. This fills only absent name, phone, website or organization groups for one matching contact. It does not replace an existing group.
+- Existing email matches are skipped by default. To enrich an existing contact, review the signature, check Fill empty fields and save. This fills absent name, address, website or organization groups for one matching contact. Missing phone types can be added while preserving existing contact numbers.
 - Auto-save creates **real** new contacts for subsequent Gmail participants and copied emails. Existing pending rows, highlights, paste and context menu captures remain for review. Disable copy on sensitive sites. A malicious page or sender can supply misleading contact details. Review mode is recommended.
 - Pause stops Gmail and automatic writes. Per-site copy registrations stay active for review until disabled. Clearing the queue leaves Google contacts untouched. Session data and auto-save reset on browser restart or extension reload. Remove the extension and revoke its access in Google Account settings to disconnect completely.
 
@@ -41,5 +51,3 @@ Open the extension from the Gmail tab. If Gmail shows off, click Connect Google.
 Use Node 24 and npm. Run npm.cmd ci --ignore-scripts then npm.cmd run build. Load dist only. For browser tests install Chromium with npx.cmd playwright install chromium or set CHROME_BIN to a compatible Chromium executable. Run npm.cmd run check, npm.cmd audit and npm.cmd audit signatures. See [test notes](TESTING.md) and [research](RESEARCH.md).
 
 The worker serializes state changes and Google writes. Gmail and optional copy scripts send events. The popup renders text through DOM properties. parse.js handles normalization and google.js owns the HTTP boundary. Third-party licenses ship in dist/NOTICE.txt.
-
-
