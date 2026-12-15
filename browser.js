@@ -9,6 +9,13 @@ const file = path.join(ext, "manifest.json");
 const manifest = JSON.parse(fs.readFileSync(file));
 manifest.host_permissions.push("https://mail.google.com/*");
 fs.writeFileSync(file, JSON.stringify(manifest));
+// Expose the real menu callback in the isolated test copy only.
+const workerFile = path.join(ext, "worker.js");
+fs.writeFileSync(
+  workerFile,
+  "const register=chrome.contextMenus.onClicked.addListener.bind(chrome.contextMenus.onClicked);chrome.contextMenus.onClicked.addListener=fn=>{globalThis.testMenu=fn;register(fn)};\n" +
+    fs.readFileSync(workerFile, "utf8"),
+);
 const browser = await chromium.launchPersistentContext("", {
   executablePath: process.env.CHROME_BIN,
   channel: "chromium",
@@ -56,7 +63,8 @@ try {
   await page.click("#parse");
   await page.waitForSelector("fieldset");
   assert.equal(await page.inputValue("[name=email]"), "jane@example.org");
-  assert.equal(await page.inputValue("[name=name]"), "Jane Doe");
+  assert.equal(await page.inputValue("[name=firstName]"), "Jane");
+  assert.equal(await page.inputValue("[name=lastName]"), "Doe");
   await page.reload();
   await page.waitForSelector("fieldset");
   await page.click("#clear");
@@ -79,7 +87,9 @@ try {
           payload: {
             headers: ["From", "To", "Cc", "Bcc"].map((name) => ({
               name,
-              value: name + "@example.org",
+              value:
+                name +
+                (globalThis.secondBatch ? "@example.net" : "@example.org"),
             })),
           },
         });
@@ -179,6 +189,107 @@ try {
   );
   console.log(
     "Gmail fixture, highlight, trusted copy, automatic writes and deduplication passed",
+  );
+  await worker.evaluate(async () => {
+    await chrome.storage.session.clear();
+    await chrome.storage.session.set({
+      rows: [{ email: "unrelated@example.org" }],
+    });
+  });
+  await mail.evaluate(() => {
+    const body = document.querySelector(".a3s");
+    body.innerText =
+      "Jane Smith\n123 Main Street\nNew York, NY 10001\nTel: 212-555-0100\nMobile: 212-555-0101\nFax: 212-555-0102\nfrom@example.org\nwww.example.org";
+    window.getSelection().selectAllChildren(body);
+  });
+  const opened = browser.waitForEvent("page", { timeout: 5000 });
+  await worker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: "https://mail.google.com/*" });
+    testMenu(
+      {
+        menuItemId: "collect",
+        pageUrl: tab.url,
+        selectionText: "from@example.org",
+      },
+      tab,
+    );
+  });
+  const review = await opened;
+  review.setDefaultTimeout(4000);
+  await review.getByText("Review · 4").waitFor();
+  const first = review.locator("fieldset").first();
+  for (const [name, value] of Object.entries({
+    firstName: "Jane",
+    lastName: "Smith",
+    email: "from@example.org",
+    phone: "+12125550100",
+    mobile: "+12125550101",
+    fax: "+12125550102",
+    address: "123 Main Street, New York, NY 10001",
+    url: "https://www.example.org",
+  }))
+    assert.equal(
+      await first.locator("[name=" + name + "]").inputValue(),
+      value,
+    );
+  assert.equal(await worker.evaluate(() => writes.length), 5);
+  console.log(
+    "Menu callback opened review window, connected, captured 4 headers and all signature fields with no writes",
+  );
+  await review.click("#clear");
+  await review.getByText("Capture cleared").waitFor();
+  assert.deepEqual(
+    await worker.evaluate(
+      async () => (await chrome.storage.session.get()).rows,
+    ),
+    [{ email: "unrelated@example.org" }],
+  );
+  await review.close();
+  await mail.evaluate(() => {
+    const body = document.querySelector(".a3s");
+    window.getSelection().removeAllRanges();
+    body.innerHTML =
+      '<div class="gmail_signature">Alex Harper<br>Mobile: 212-555-0188</div><blockquote><div class="gmail_signature">Wrong Name<br>Fax: 212-555-0102</div></blockquote>';
+  });
+  await worker.evaluate(() => {
+    globalThis.secondBatch = true;
+  });
+  const next = browser.waitForEvent("page", { timeout: 5000 });
+  await worker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: "https://mail.google.com/*" });
+    testMenu({ menuItemId: "collect", pageUrl: tab.url }, tab);
+  });
+  const plain = await next;
+  plain.setDefaultTimeout(4000);
+  await plain.getByText("Review \u00b7 4").waitFor();
+  assert.equal(
+    await plain.locator("[name=mobile]").first().inputValue(),
+    "+12125550188",
+  );
+  assert.equal(await plain.locator("[name=fax]").first().inputValue(), "");
+  assert.equal(
+    await plain.locator("[name=firstName]").first().inputValue(),
+    "Alex",
+  );
+  assert.equal(await worker.evaluate(() => writes.length), 5);
+  console.log(
+    "No selection, marked signature, quote exclusion and queue isolation passed",
+  );
+  await plain.click("#save");
+  await plain.getByText(/Created 4/).waitFor();
+  const saved = await worker.evaluate(() => writes.slice(5));
+  assert.equal(saved.length, 4);
+  assert.deepEqual(saved[0].names, [
+    { givenName: "Alex", familyName: "Harper" },
+  ]);
+  assert.deepEqual(saved[0].phoneNumbers, [
+    { type: "mobile", value: "+12125550188" },
+  ]);
+  assert.ok(
+    saved.every((x) => x.emailAddresses[0].value !== "unrelated@example.org"),
+  );
+  console.log(
+    "Explicit popup save sent structured fields only for the reviewed capture",
   );
 } finally {
   await browser.close();
