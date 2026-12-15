@@ -1,6 +1,6 @@
 # Contact Capture
 
-A local Chrome Manifest V3 extension for capturing Gmail participants and selected contact details. Version 0.1.0 is a private test build.
+A local Chrome Manifest V3 extension for capturing Gmail participants and selected contact details. Version 0.1.1 is a private test build.
 
 ## Try without connecting
 
@@ -23,6 +23,10 @@ You can also select text on an ordinary webpage and right-click Review in Contac
 4. Put only the public OAuth client ID ending in .apps.googleusercontent.com in client.txt beside package.json. Run npm.cmd run build. Reload the extension and Gmail.
 5. Sign into Chrome with the same Google account as Gmail. Click Connect Google, review consent and check the displayed email. Start with auto-save off. Use a separate profile for each account. A Gmail tab signed into another mailbox can produce a 404 or mismatched data.
 
+## Repeat a Gmail capture
+
+Open the extension from the Gmail tab. If Gmail shows off, click Connect Google. Keep auto-save unchecked for testing. Expand a message and click Rescan Gmail to request the headers again, including after clearing the queue. Manual rescans only queue results for review. Matching emails merge into existing rows. The capture counter advances even when the row count stays the same. After an extension update, reload Gmail to replace the old content script.
+
 ## Daily use
 
 - Expand a Gmail message after connecting. The extension requests From, To, Cc and Bcc from Google for the message ID. Collapsed messages and mailbox history are outside the scan. Spam, trash and drafts are skipped. Only Bcc values returned to your account are available. Your own address, mailing lists and automated senders can be included.
@@ -37,4 +41,5 @@ You can also select text on an ordinary webpage and right-click Review in Contac
 Use Node 24 and npm. Run npm.cmd ci --ignore-scripts then npm.cmd run build. Load dist only. For browser tests install Chromium with npx.cmd playwright install chromium or set CHROME_BIN to a compatible Chromium executable. Run npm.cmd run check, npm.cmd audit and npm.cmd audit signatures. See [test notes](TESTING.md) and [research](RESEARCH.md).
 
 The worker serializes state changes and Google writes. Gmail and optional copy scripts send events. The popup renders text through DOM properties. parse.js handles normalization and google.js owns the HTTP boundary. Third-party licenses ship in dist/NOTICE.txt.
+
 
