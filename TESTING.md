@@ -1,0 +1,27 @@
+# Verification and security notes
+
+## Automated checks
+
+Run npm.cmd run check with the browser configured as described in README.md. The 2026-12-15 Windows run used Node 24.22.3 and a locally installed Playwright Chromium build 1223 in an isolated profile.
+
+- 20 Node tests exercise quoted and folded lists, groups, all four headers, international phone parsing, casing, ambiguous text, size bounds, malformed addresses, 10,000 repeated records, paging, duplicates, versioned updates, expired tokens and throttling.
+- node --test --experimental-test-coverage measured 100% line and 92.56% branch coverage for parse.js and google.js together. This excludes the browser scripts and UI.
+- browser.js loads a temporary copy, grants the Gmail fixture origin, replaces Google identity and HTTP calls in the test worker, and serves synthetic Gmail HTML. It verifies popup extraction, session retention, clearing, stale edits, four automatic creations, mouse selection, copy and duplicate suppression. The fixture grant bypasses the real Chrome permission dialog.
+- npm.cmd audit reported zero known vulnerabilities. npm.cmd audit signatures verified seven registry signatures and five attestations. Neither check certifies the absence of vulnerabilities.
+
+## Risk review
+
+- Only the worker uses the OAuth token. Chrome manages token caching. Google Contacts write permission also confers deletion rights. This build has no contact deletion operation. Gmail metadata permission can expose headers beyond those requested. The worker requests four headers only.
+- No external analytics, remote scripts, clipboard polling, service backend or embedded credentials. The public OAuth client ID is visible in the built manifest. Review rows live in session storage and the contact index lives in worker memory for up to 60 seconds. Page copies and headers can contain personal data. Do not enable copy on sensitive sites.
+- Input is untrusted. The worker checks extension sender, source origin, registered copy script and message ID. Fields render as text. Do not trust signatures or display names as verified identity. Only use auto-save where unsolicited records are acceptable.
+- Reads are paginated. Mutations are sequential. A network failure disables auto-save. Check Google before retrying after an ambiguous timeout. Concurrent external edits and delayed synchronization can still cause duplicates. Large batches may hit quota or service worker lifetime limits. The queue is capped at 500 contacts.
+- First release limits include common ASCII email addresses, US local phone defaults, a 4,096-character selection and a 32,000-character header. DOM changes can break expansion detection. Highlighting without a phone or email is ignored. Other Contacts and directory profiles are outside the deduplication index.
+
+## Live acceptance checklist — pending
+
+1. Load the unpacked build into the tester profile. Check the extension ID and consent scopes. Keep auto-save off. Confirm the account shown in the popup.
+2. Open a controlled Gmail thread. Compare expanded and collapsed messages, sent Bcc and received messages, plus reload and account switching. Confirm no contact changes in review mode.
+3. Verify context menu, permission grant, copy, permission removal and restart behavior on an ordinary test webpage.
+4. Only with authorization for live writes, create one disposable contact. Check the result directly in Google Contacts, repeat for duplicates, then test filling an empty field without changing populated fields.
+5. Check consent revocation, quota recovery and large address books before considering wider use. Keep publishing disabled.
+
