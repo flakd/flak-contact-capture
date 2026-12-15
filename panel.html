@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>Contact Capture</title>
+  <link rel="stylesheet" href="panel.css" />
+  <header>
+    <strong>Contact Capture</strong><button id="connect">Connect Google</button>
+  </header>
+  <p id="profile"></p>
+  <label
+    ><input type="checkbox" id="auto" /> Auto-save new Gmail and copied email
+    contacts</label
+  >
+  <button id="site">Enable copy on this site</button>
+  <button id="pause">Pause</button>
+  <p id="status" role="status"></p>
+  <textarea
+    id="clip"
+    placeholder="Paste a signature or contact details"
+    maxlength="4096"
+  ></textarea>
+  <button id="parse">Extract contacts</button>
+  <h2 id="count">Review</h2>
+  <form id="rows"></form>
+  <label
+    ><input type="checkbox" id="fill" /> Fill empty fields on unique email
+    matches</label
+  >
+  <footer>
+    <button id="clear">Clear queue</button
+    ><button id="save">Save to Google Contacts</button>
+  </footer>
+  <script src="panel.js"></script>
+</html>
