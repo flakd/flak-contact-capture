@@ -66,3 +66,42 @@ document.addEventListener("mouseup", (event) => {
     })
     .catch(() => {});
 });
+
+// Keep only the target ID. Read the selection after the explicit menu command.
+let clickedId;
+document.addEventListener(
+  "contextmenu",
+  (event) => {
+    if (event.isTrusted)
+      clickedId = event.target.closest?.("[data-legacy-message-id]")?.dataset
+        .legacyMessageId;
+  },
+  true,
+);
+chrome.runtime.onMessage.addListener((m, s, reply) => {
+  if (s.id !== chrome.runtime.id || m.type !== "captureTarget") return;
+  const ids = expandedIds();
+  const selected = ids.has(clickedId) ? [clickedId] : [...ids];
+  const body =
+    selected.length === 1
+      ? document.querySelector(
+          '[data-legacy-message-id="' + selected[0] + '"] .a3s',
+        )
+      : null;
+  // Ignore signatures inside quoted replies and forwarded blocks.
+  const signatures = [
+    ...(body?.querySelectorAll(
+      ".gmail_signature,[data-smartmail=gmail_signature]",
+    ) || []),
+  ].filter(
+    (el) =>
+      el.getClientRects().length &&
+      !el.closest("blockquote,.gmail_quote,.gmail_extra"),
+  );
+  const marked = signatures.length === 1 ? signatures[0].innerText : "";
+  reply({
+    ids: selected,
+    marked: marked.length <= 4096 ? marked : "",
+    text: window.getSelection()?.toString().slice(0, 4097),
+  });
+});
