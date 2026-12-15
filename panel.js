@@ -98,3 +98,18 @@ el("site").onclick = async () => {
 };
 siteState();
 run("read");
+
+el("rescan").onclick = async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab?.url?.startsWith("https://mail.google.com/")) {
+    status("Open Contact Capture from a Gmail tab.", true);
+    return;
+  }
+  el("rescan").disabled = true;
+  status("Reading expanded Gmail messages…");
+  try {
+    await run("rescan", { tabId: tab.id });
+  } finally {
+    el("rescan").disabled = false;
+  }
+};
