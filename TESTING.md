@@ -25,3 +25,7 @@ Run npm.cmd run check with the browser configured as described in README.md. The
 4. Only with authorization for live writes, create one disposable contact. Check the result directly in Google Contacts, repeat for duplicates, then test filling an empty field without changing populated fields.
 5. Check consent revocation, quota recovery and large address books before considering wider use. Keep publishing disabled.
 
+
+## Version 0.2.0
+
+25 Node tests plus Chromium integration scenarios. The harness registers the production context-menu listener with an extra test-only reference in a temporary build, invokes it with synthetic menu arguments and checks the real extension window. It exercises a fresh session, selection with all requested fields, a Gmail-marked signature without selection, ignored quoted content, unrelated queue entries and explicit save payloads. The actual Chrome menu gesture, Google consent, real mailbox markup and live writes require separate verification. No test hooks ship in dist.
