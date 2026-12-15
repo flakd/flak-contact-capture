@@ -1,0 +1,89 @@
+body {
+  width: 390px;
+  margin: 16px;
+  color: #193237;
+  background: #f6faf9;
+  font: 14px system-ui;
+}
+header,
+footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+strong {
+  font-size: 20px;
+}
+h2 {
+  font-size: 16px;
+}
+button,
+input,
+textarea {
+  border: 1px solid #bbcecb;
+  border-radius: 7px;
+  padding: 8px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+button {
+  cursor: pointer;
+  font-weight: 600;
+}
+button:hover {
+  border-color: #08756a;
+}
+#save,
+#connect {
+  background: #09665b;
+  color: white;
+}
+button:disabled {
+  opacity: 0.55;
+}
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  height: 64px;
+  margin: 6px 0;
+}
+label {
+  display: block;
+  margin: 12px 0;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: 0 0 14px;
+}
+legend {
+  padding: 5px 0;
+  font-weight: 600;
+}
+input {
+  min-width: 0;
+}
+input[name="email"],
+input[name="url"] {
+  grid-column: span 2;
+}
+#status {
+  padding: 9px;
+  background: #dff1ec;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+#status.error {
+  color: #90291e;
+  background: #fee9e5;
+}
+footer {
+  position: sticky;
+  bottom: 0;
+  background: #f6faf9;
+  padding: 10px 0;
+}
