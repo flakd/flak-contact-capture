@@ -87,3 +87,34 @@ footer {
   background: #f6faf9;
   padding: 10px 0;
 }
+
+fieldset label {
+  margin: 0;
+  font-size: 12px;
+  color: #40595c;
+  min-width: 0;
+}
+fieldset input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 3px;
+  font-size: 14px;
+}
+fieldset label:has([name="email"], [name="address"], [name="url"]) {
+  grid-column: span 2;
+}
+body.review {
+  width: auto;
+  max-width: 620px;
+  margin: 16px auto;
+  padding: 0 14px;
+}
+.review #site,
+.review #rescan,
+.review #pause,
+.review #clip,
+.review #parse,
+.review label:has(#auto) {
+  display: none;
+}
