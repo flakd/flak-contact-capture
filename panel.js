@@ -1,4 +1,12 @@
 const el = (id) => document.getElementById(id);
+const review = location.hash === "#capture";
+if (review) {
+  document.body.classList.add("review");
+  status("Capturing contacts...");
+  el("save").disabled = true;
+  el("clear").textContent = "Clear capture";
+  el("connect").hidden = true;
+}
 let revision, origin, scriptId, enabled;
 function status(text, error = false) {
   el("status").textContent = text;
@@ -6,7 +14,7 @@ function status(text, error = false) {
 }
 async function run(type, data = {}) {
   try {
-    const state = await chrome.runtime.sendMessage({ type, ...data });
+    const state = await chrome.runtime.sendMessage({ type, ...data, review });
     status(state.status, state.error);
     if (!state.rows) return;
     revision = state.revision;
@@ -17,7 +25,7 @@ async function run(type, data = {}) {
     el("auto").checked = state.auto;
     el("auto").disabled = !state.email;
     el("count").textContent = "Review · " + state.rows.length;
-    el("save").disabled = !state.rows.length || !state.email;
+    el("save").disabled = !state.rows.length;
     el("rows").replaceChildren(...state.rows.map(card));
   } catch (e) {
     status(e.message, true);
@@ -30,8 +38,12 @@ function card(row) {
   box.append(title);
   for (const [name, label] of Object.entries({
     email: "Email",
-    name: "Full name",
-    phone: "Phone (+country)",
+    firstName: "First name",
+    lastName: "Last name",
+    address: "Address",
+    phone: "Telephone",
+    mobile: "Mobile",
+    fax: "Fax",
     company: "Company",
     title: "Job title",
     url: "Website",
@@ -41,7 +53,10 @@ function card(row) {
     input.placeholder = label;
     input.setAttribute("aria-label", label);
     input.value = row[name] || "";
-    box.append(input);
+    const field = document.createElement("label");
+    field.textContent = label;
+    field.append(input);
+    box.append(field);
   }
   const remove = document.createElement("button");
   remove.type = "button";
@@ -96,7 +111,7 @@ el("site").onclick = async () => {
     status(e.message, true);
   }
 };
-siteState();
+if (!review) siteState();
 run("read");
 
 el("rescan").onclick = async () => {
