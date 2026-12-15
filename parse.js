@@ -38,14 +38,14 @@ export function participants(headers) {
       if (!valid(x.address)) throw Error("Unsupported email format");
       found.push({
         email: x.address.toLowerCase(),
-        name: clean(x.name),
+        ...splitName(clean(x.name)),
         source: name.toLowerCase(),
       });
     }
   }
   return merge([], found);
 }
-export function signature(text) {
+export function signature(text, fallbackEmail = "") {
   if (typeof text !== "string" || text.length > 4096)
     throw Error("Select up to 4096 characters");
   const emails = [
@@ -55,34 +55,112 @@ export function signature(text) {
   ];
   if (emails.length > 1)
     return emails.map((email) => ({ email, source: "selection" }));
-  const phone = findPhoneNumbersInText(text, "US")[0]?.number.number;
-  if (!emails.length && !phone) return [];
+  const phones = {};
+  for (const match of findPhoneNumbersInText(text, "US")) {
+    const prefix = text.slice(Math.max(0, match.startsAt - 24), match.startsAt);
+    const label =
+      prefix.match(
+        /\b(mobile|mob|cell(?:ular)?|m|c|fax|facsimile|f|tel(?:ephone)?|phone|office|direct|t|p)\s*[.:\-]?\s*$/i,
+      )?.[1] || "";
+    const key = /^f/i.test(label)
+      ? "fax"
+      : /^[mc]/i.test(label)
+        ? "mobile"
+        : "phone";
+    phones[key] ??= match.number.number;
+  }
+  if (!emails.length && !Object.keys(phones).length && !fallbackEmail)
+    return [];
   const lines = text
     .split(/\r?\n|\s+\|\s+/)
     .map(clean)
     .filter(Boolean);
-  const first = lines.find(
-    (x) =>
-      !/^(regards|best( regards)?|thanks|sincerely|cheers|thank you),?$/i.test(
-        x,
-      ),
-  );
+  const first = lines
+    .find(
+      (x) =>
+        !/^(regards|best( regards)?|thanks|sincerely|cheers|thank you),?$/i.test(
+          x,
+        ),
+    )
+    ?.replace(/^(?:name\s*:\s*|(?:Dr|Mr|Mrs|Ms)\.?\s+)/i, "");
   const name =
-    first && /^\p{L}[\p{L} .’'-]{1,60}\s\p{L}[\p{L} .’'-]*$/u.test(first)
+    first &&
+    /^\p{L}[\p{L} .,\u2019'-]{0,60}\s\p{L}[\p{L} .\u2019'-]*$/u.test(first)
       ? first
       : "";
-  const url = text.match(/https?:\/\/[^\s<>"]{1,300}/i)?.[0];
-  return [{ email: emails[0] || "", phone, name, url, source: "selection" }];
+  const website = text
+    .replace(pattern, " ")
+    .match(
+      /(?:https?:\/\/|www\.)[^\s<>"]{1,300}|(?<![@\w.-])(?:[a-z0-9-]+\.)+[a-z]{2,24}(?:\/[^\s<>"]*)?/i,
+    )?.[0]
+    ?.replace(/[.,;)]+$/, "");
+  const url =
+    website && !/^https?:/i.test(website) ? "https://" + website : website;
+  const address = postal(lines);
+  if (
+    !emails.length &&
+    !Object.keys(phones).length &&
+    !address &&
+    !url &&
+    !name
+  )
+    return [];
+  return [
+    {
+      email: emails[0] || fallbackEmail,
+      ...phones,
+      ...splitName(name),
+      address,
+      url,
+      source: "selection",
+    },
+  ];
+}
+
+// Prefer explicit labels. Preserve postal lines together without sending text to a geocoder.
+function postal(lines) {
+  const start = lines.findIndex((x) =>
+    /^(?:(?:office |mailing |business )?address\s*:|p\.?\s*o\.?\s+box\s+\d+|\d+[\w-]*\s+.+\b(?:st(?:reet)?|ave(?:nue)?|rd|road|blvd|boulevard|ln|lane|dr(?:ive)?|pl(?:ace)?|way|pkwy|parkway|hwy|highway|ct|court|square|plaza|terrace|broadway)\b)/i.test(
+      x,
+    ),
+  );
+  if (start < 0) return "";
+  const parts = [
+    lines[start].replace(
+      /^(?:(?:office |mailing |business )?address\s*:\s*)/i,
+      "",
+    ),
+  ];
+  for (const line of lines.slice(start + 1, start + 4)) {
+    if (
+      !parts[0] ||
+      /^(?:suite|ste\.?|floor|fl\.?|unit|apt|#|USA$|United States|Canada$|UK$)|^\d+(?:st|nd|rd|th) floor|^[\p{L} .'-]+,\s*[\p{L} .'-]+(?:\s+\d{4,6})?|^[\p{L} .'-]+\s+[A-Z]{2}\s+\d{5}/iu.test(
+        line,
+      )
+    ) {
+      if (!parts[0]) parts[0] = line;
+      else parts.push(line);
+    } else break;
+  }
+  return parts.join(", ");
+}
+function splitName(name) {
+  const comma = name.match(/^([^,]+),\s*(.+)$/);
+  const tokens = name.split(/\s+/);
+  const lastName = comma ? comma[1] : tokens.length > 1 ? tokens.pop() : "";
+  return { firstName: comma ? comma[2] : tokens.join(" "), lastName };
+}
+export function contactKey(row) {
+  return row.email || row.phone || row.mobile || row.fax;
 }
 export function merge(old, items) {
   const rows = new Map();
   for (const item of [...old, ...items]) {
-    const key = item.email || item.phone;
+    const key = contactKey(item);
     const prev = rows.get(key) || {};
     rows.set(key, {
       ...prev,
       ...Object.fromEntries(Object.entries(item).filter(([, v]) => v)),
-      name: item.name || prev.name || "",
     });
   }
   if (rows.size > 500) throw Error("Review or clear queue first (500 limit)");
