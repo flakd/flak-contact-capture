@@ -1,0 +1,22 @@
+{
+  "name": "gmail-contact-capture",
+  "version": "0.1.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test",
+    "build": "node build.js",
+    "browser": "node browser.js",
+    "check": "prettier --check *.js panel.html panel.css && node --test && node build.js && node browser.js"
+  },
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "email-addresses": "5.0.0",
+    "libphonenumber-js": "1.13.18"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.66.0",
+    "prettier": "3.10.3"
+  }
+}
