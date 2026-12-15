@@ -12,7 +12,8 @@ test("all four headers, quoted comma, ignore Reply-To", () => {
     rows.map((r) => r.email),
     ["from", "to", "cc", "bcc"].map((x) => x + "@example.com"),
   );
-  assert.equal(rows[0].name, "Doe, Jane");
+  assert.equal(rows[0].firstName, "Jane");
+  assert.equal(rows[0].lastName, "Doe");
 });
 test("group, folded list, duplicate casing", () => {
   assert.equal(
@@ -26,15 +27,18 @@ test("signature and international phone", () => {
   const [r] = signature(
     "Thanks,\nZoë Wells\na+b@example.org\n+44 20 7946 0018\nhttps://example.org",
   );
-  assert.equal(r.name, "Zoë Wells");
+  assert.equal(r.firstName, "Zoë");
   assert.equal(r.phone, "+442079460018");
   assert.equal(r.url, "https://example.org");
-  assert.equal(person(r).names[0].unstructuredName, r.name);
+  assert.deepEqual(person(r).names[0], {
+    givenName: "Zoë",
+    familyName: "Wells",
+  });
 });
 test("ambiguous selection avoids cross-assignment", () => {
   const rows = signature("Bob Smith\na@b.com b@b.com +12125550100");
   assert.equal(rows.length, 2);
-  assert.ok(rows.every((x) => !x.name && !x.phone));
+  assert.ok(rows.every((x) => !x.firstName && !x.phone));
 });
 test("empty, oversized and queue limits", () => {
   assert.deepEqual(signature("nothing"), []);
@@ -101,7 +105,7 @@ test("explicit enrichment preserves populated fields and checks version", async 
   const { fillMissing } = await import("./google.js");
   const row = {
     email: "a@example.org",
-    name: "Replacement",
+    firstName: "Replacement",
     phone: "+12125550100",
   };
   const keys = new Map([[row.email, "people/c123"]]);
@@ -120,7 +124,7 @@ test("explicit enrichment preserves populated fields and checks version", async 
   assert.match(calls[1].url, /updatePersonFields=phoneNumbers$/);
   assert.deepEqual(JSON.parse(calls[1].opts.body), {
     metadata: record.metadata,
-    phoneNumbers: [{ value: row.phone }],
+    phoneNumbers: [{ type: "work", value: row.phone }],
   });
   record.emailAddresses = [];
   await assert.rejects(fillMissing("test", row, keys), /changed/);
@@ -187,4 +191,74 @@ test("expired token is evicted without replaying writes", async (t) => {
   } finally {
     delete globalThis.chrome;
   }
+});
+
+test("signature maps separate phone types, address, names and bare website", () => {
+  const [row] = signature(
+    "Jane Smith\n123 Main Street\nSuite 4\nNew York, NY 10001\nTel: 212-555-0100\nMobile: 212-555-0101\nFax: 212-555-0102\njane@example.org\nwww.example.org",
+  );
+  const data = person(row);
+  assert.deepEqual(data.names, [{ givenName: "Jane", familyName: "Smith" }]);
+  assert.equal(
+    data.addresses[0].formattedValue,
+    "123 Main Street, Suite 4, New York, NY 10001",
+  );
+  assert.deepEqual(data.phoneNumbers, [
+    { type: "work", value: "+12125550100" },
+    { type: "mobile", value: "+12125550101" },
+    { type: "workFax", value: "+12125550102" },
+  ]);
+  assert.equal(data.emailAddresses[0].value, "jane@example.org");
+  assert.equal(data.urls[0].value, "https://www.example.org");
+});
+test("mobile and fax alone are valid contact keys", () => {
+  const rows = merge(
+    [],
+    signature("M: 212-555-0101").concat(signature("F: 212-555-0102")),
+  );
+  assert.equal(rows.length, 2);
+  assert.equal(person(rows[0]).phoneNumbers[0].type, "mobile");
+  assert.equal(person(rows[1]).phoneNumbers[0].type, "workFax");
+  assert.throws(() => person({ mobile: "bad" }));
+});
+test("ignore email domains as websites", () => {
+  assert.equal(signature("jane.smith@example.org")[0].url, undefined);
+});
+
+test("explicit enrichment adds missing phone types without replacing existing numbers", async (t) => {
+  const email = "alice@example.org";
+  const keys = new Map([[email, "people/c1"]]);
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, opts) => {
+    calls.push(opts);
+    return Response.json({
+      emailAddresses: [{ value: email }],
+      metadata: { sources: [{ type: "CONTACT", etag: "v1" }] },
+      phoneNumbers: [
+        {
+          value: "+12125550100",
+          type: "work",
+          metadata: { source: { type: "CONTACT" } },
+        },
+      ],
+    });
+  });
+  const { fillMissing } = await import("./google.js");
+  await fillMissing(
+    "test",
+    { email, phone: "+12125550199", mobile: "+12125550101" },
+    keys,
+  );
+  assert.deepEqual(JSON.parse(calls[1].body).phoneNumbers, [
+    { type: "work", value: "+12125550100" },
+    { type: "mobile", value: "+12125550101" },
+  ]);
+});
+test("signature without email or phone uses the sole supplied sender", () => {
+  const [r] = signature(
+    "Jane Smith\nAddress: 10 Example Road\nhttps://example.org",
+    "jane@example.org",
+  );
+  assert.equal(r.email, "jane@example.org");
+  assert.equal(r.address, "10 Example Road");
 });
