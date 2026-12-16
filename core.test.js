@@ -74,7 +74,10 @@ test("Google integration with pagination, metadata, duplicates, failed write", a
     { labelIds: ["SPAM"] },
     { nextPageToken: "x+y" },
     { connections: [{ emailAddresses: [{ value: "TO@example.com" }] }] },
-    {},
+    {
+      resourceName: "people/c1",
+      emailAddresses: [{ value: "from@example.com" }],
+    },
   ];
   t.mock.method(globalThis, "fetch", async (url, opts) => {
     calls.push({ url, opts });
@@ -94,6 +97,10 @@ test("Google integration with pagination, metadata, duplicates, failed write", a
   await assert.rejects(create("test", rows[2], keys), /429/);
   assert.ok(!keys.has(rows[2].email));
   assert.equal(calls.length, 6);
+  assert.equal(
+    new URL(calls[4].url).searchParams.get("personFields"),
+    "metadata,emailAddresses,phoneNumbers",
+  );
   assert.ok(
     calls.every(
       (c) => c.opts.redirect === "error" && c.opts.credentials === "omit",
@@ -261,4 +268,29 @@ test("signature without email or phone uses the sole supplied sender", () => {
   );
   assert.equal(r.email, "jane@example.org");
   assert.equal(r.address, "10 Example Road");
+});
+
+test("missing or mismatched Google confirmation never counts as saved", async (t) => {
+  const keys = new Map();
+  const replies = [
+    {},
+    {
+      resourceName: "people/c1",
+      emailAddresses: [{ value: "other@example.org" }],
+    },
+    {
+      resourceName: "people/c2",
+      phoneNumbers: [{ canonicalForm: "+12125550100" }],
+    },
+  ];
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json(replies.shift()),
+  );
+  for (let i = 0; i < 2; i++)
+    await assert.rejects(
+      create("test", { email: "me@example.org" }, keys),
+      /did not confirm/,
+    );
+  assert.equal(keys.size, 0);
+  assert.equal(await create("test", { mobile: "+12125550100" }, keys), true);
 });
