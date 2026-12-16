@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { signature, participants, merge, valid } from "./parse.js";
+import { popupBounds } from "./window-position.js";
 import {
   message,
   index,
@@ -414,6 +415,35 @@ test("contact lookup refuses ambiguous matches without updating", async (t) => {
   );
 });
 
+test("review popup stays near the pointer and inside its display", () => {
+  assert.deepEqual(
+    popupBounds(
+      { left: 0, top: 0, width: 1920, height: 1080 },
+      {
+        x: 300,
+        y: 250,
+        screen: { left: 0, top: 0, width: 1920, height: 1080 },
+      },
+    ),
+    { left: 316, top: 266, width: 550, height: 760 },
+  );
+  assert.deepEqual(
+    popupBounds(
+      { left: -1920, top: 0, width: 1920, height: 1080 },
+      {
+        x: -10,
+        y: 1050,
+        screen: { left: -1920, top: 0, width: 1920, height: 1080 },
+      },
+    ),
+    { left: -550, top: 320, width: 550, height: 760 },
+  );
+  assert.deepEqual(
+    popupBounds({ left: 1280, top: 0, width: 1280, height: 720 }, null),
+    { left: 1312, top: 0, width: 550, height: 720 },
+  );
+});
+
 test("Ivy Exec signature maps name, title, department, company, links and address", () => {
   const text = `*Marko Pantic | Head of Research | Market Insights | Ivy Exec*\\
 *[https://ivyexec.com/about](https://ivyexec.com/about) | Follow Us: [https://www.linkedin.com/ivy-exec](https://www.linkedin.com/ivy-exec)* &#x20;
@@ -476,4 +506,89 @@ test("enrichment adds second website and missing organization details safely", a
       department: "Market Insights",
     },
   ]);
+});
+
+// Exact strings returned by Gmail-style innerText and getSelection() in Chromium.
+const ivyMarked =
+  "--\n\nMarko Pantic | Head of Research | Market Insights | Ivy Exec\nhttps://ivyexec.com/about | Follow Us: https://www.linkedin.com/ivy-exec \n\nThis email was sent by: Ivy Exec\n49 W 38th St, 12a\nNew York City, NY 10018";
+const ivySelection =
+  "Hi, thanks for the note.\n\nMarko Pantic | Head of Research | Market Insights | Ivy Exec\nhttps://ivyexec.com/about | Follow Us: https://www.linkedin.com/ivy-exec \nThis email was sent by: Ivy Exec\n49 W 38th St, 12a\nNew York City, NY 10018";
+for (const [label, text] of [
+  ["marked signature innerText", ivyMarked],
+  ["highlighted message selection", ivySelection],
+]) {
+  test(`Ivy Exec ${label} parses every field`, () => {
+    const [row] = signature(text, "marko@example.org");
+    assert.equal(row.email, "marko@example.org");
+    assert.equal(row.firstName, "Marko");
+    assert.equal(row.lastName, "Pantic");
+    assert.equal(row.title, "Head of Research");
+    assert.equal(row.department, "Market Insights");
+    assert.equal(row.company, "Ivy Exec");
+    assert.equal(row.url, "https://ivyexec.com/about");
+    assert.equal(row.website2, "https://www.linkedin.com/ivy-exec");
+    assert.equal(row.address, "49 W 38th St, 12a, New York City, NY 10018");
+  });
+}
+
+test("link hrefs from Gmail keep URLs hidden behind short link text", () => {
+  const text =
+    "Marko Pantic | Head of Research | Market Insights | Ivy Exec\nWebsite | LinkedIn";
+  const [row] = signature(text, "marko@example.org", [
+    "https://ivyexec.com/about",
+    "https://www.linkedin.com/ivy-exec",
+    "https://www.google.com/maps/search/49+W+38th+St",
+    "javascript:alert(1)",
+  ]);
+  assert.equal(row.url, "https://ivyexec.com/about");
+  assert.equal(row.website2, "https://www.linkedin.com/ivy-exec");
+});
+
+test("content scripts ignore messaging after the extension context is invalidated", async () => {
+  const vm = await import("node:vm");
+  const fs = await import("node:fs");
+  for (const file of ["gmail.js", "copy.js"]) {
+    const handlers = {};
+    const context = {
+      chrome: {
+        runtime: {
+          id: "akcmmoiilandlkgnjbnfodloopdihpbg",
+          sendMessage() {
+            throw Error("Extension context invalidated.");
+          },
+          onMessage: { addListener() {} },
+        },
+      },
+      screen: {
+        availLeft: 0,
+        availTop: 0,
+        availWidth: 1920,
+        availHeight: 1080,
+      },
+      document: {
+        addEventListener: (type, fn) => (handlers[type] = fn),
+        querySelectorAll: () => [],
+        body: {},
+      },
+      MutationObserver: class {
+        observe() {}
+      },
+      window: {
+        addEventListener() {},
+        getSelection: () => ({ toString: () => "a@example.org" }),
+      },
+      setTimeout,
+      clearTimeout,
+    };
+    vm.runInNewContext(fs.readFileSync(file, "utf8"), context);
+    const event = {
+      isTrusted: true,
+      screenX: 1,
+      screenY: 2,
+      target: { closest: () => null },
+    };
+    assert.doesNotThrow(() => handlers.contextmenu?.(event), file);
+    context.chrome.runtime.id = undefined;
+    assert.doesNotThrow(() => handlers.contextmenu?.(event), file);
+  }
 });
