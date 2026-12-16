@@ -324,3 +324,14 @@ test("adjacent title detection skips field labels and signatures", () => {
   );
   assert.equal(rows[0].title, "");
 });
+
+test("Pooja email signature extracts labeled UAE phone and mailto email", () => {
+  const [row] = signature(
+    "Pooja Kumbhani\n\np: +971 4 315 0604\n\ne: [pkumbhani@guidepointglobal.com](mailto:pkumbhani@guidepointglobal.com)",
+  );
+  assert.equal(row.email, "pkumbhani@guidepointglobal.com");
+  assert.equal(row.phone, "+97143150604");
+  assert.equal(row.mobile, undefined);
+  assert.equal(row.firstName, "Pooja");
+  assert.equal(row.lastName, "Kumbhani");
+});
