@@ -33,3 +33,7 @@ Run npm.cmd run check with the browser configured as described in README.md. The
 ## Version 0.2.1
 
 26 Node tests. The create fixture requires personFields and echoes the contact. Missing or mismatched confirmation fails. The browser test delays a simulated 403, checks visible progress and retained rows, and retries successfully. Actual Google writes are still unverified.
+
+## Version 0.3.0
+
+27 unit tests, isolated Chromium integration and npm audit passed. Tests now assert the createContact field mask requests names, addresses, phone numbers, URLs and organization title. Title extraction is tested against a common-role signature. Live account verification of the save path remains incomplete.
