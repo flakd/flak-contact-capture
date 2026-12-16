@@ -181,6 +181,7 @@ async function handle(m, sender) {
         : [];
       state.status = m.review ? "Capture cleared" : "Queue cleared";
     } else if (m.type === "save") {
+      state.status = "Saving contacts...";
       if (!state.email) {
         const profile = await auth(true);
         state.email = profile.email;
@@ -225,7 +226,7 @@ async function handle(m, sender) {
     }
     if (targets.length) {
       await persist(state);
-      const token = await tokenFor(state);
+      const token = await tokenFor(state, m.type === "save");
       if (cache?.email !== state.email || Date.now() > cache.until)
         cache = {
           email: state.email,
@@ -254,21 +255,28 @@ async function handle(m, sender) {
           " · Updated " +
           updated +
           " · Skipped " +
-          skipped;
+          skipped +
+          (skipped ? " (already in contacts)" : "") +
+          " / " +
+          state.email;
         await persist(state);
       }
     }
   } catch (e) {
     state.error = true;
     state.auto = false;
-    state.status = e.message.slice(0, 180);
+    const partial =
+      state.status.startsWith("Created ") && m.type === "save"
+        ? state.status + " / "
+        : "";
+    state.status = partial + e.message.slice(0, 180);
     cache = null;
   }
   await persist(state);
   return state;
 }
-async function tokenFor(state) {
-  const profile = await auth();
+async function tokenFor(state, interactive = false) {
+  const profile = await auth(interactive);
   if (profile.email !== state.email)
     throw Error("Account changed. Connect again.");
   return profile.token;
