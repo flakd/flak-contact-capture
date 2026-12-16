@@ -32,8 +32,8 @@ fs.writeFileSync(
 const manifest = {
   manifest_version: 3,
   key,
-  name: "Contact Capture",
-  version: "0.3.4",
+  name: "Flak Contact Capture",
+  version: "0.3.5",
   minimum_chrome_version: "116",
   description:
     "Collect Gmail participants and selected contact details for Google Contacts.",
