@@ -4,7 +4,7 @@
 
 Run npm.cmd run check with the browser configured as described in README.md. The 2026-12-15 Windows run used Node 24.22.3 and a locally installed Playwright Chromium build 1223 in an isolated profile.
 
-- 20 Node tests exercise quoted and folded lists, groups, all four headers, international phone parsing, casing, ambiguous text, size bounds, malformed addresses, 10,000 repeated records, paging, duplicates, versioned updates, expired tokens and throttling.
+- 35 Node tests exercise quoted and folded lists, groups, all four headers, international phone parsing, casing, ambiguous text, size bounds, malformed addresses, 10,000 repeated records, paging, duplicates, versioned updates, expired tokens and throttling.
 - node --test --experimental-test-coverage measured 100% line and 92.56% branch coverage for parse.js and google.js together. This excludes the browser scripts and UI.
 - browser.js loads a temporary copy, grants the Gmail fixture origin, replaces Google identity and HTTP calls in the test worker, and serves synthetic Gmail HTML. It verifies popup extraction, session retention, clearing, stale edits, four automatic creations, mouse selection, copy and duplicate suppression. The fixture grant bypasses the real Chrome permission dialog.
 - npm.cmd audit reported zero known vulnerabilities. npm.cmd audit signatures verified seven registry signatures and five attestations. Neither check certifies the absence of vulnerabilities.
@@ -24,7 +24,6 @@ Run npm.cmd run check with the browser configured as described in README.md. The
 3. Verify context menu, permission grant, copy, permission removal and restart behavior on an ordinary test webpage.
 4. Only with authorization for live writes, create one disposable contact. Check the result directly in Google Contacts, repeat for duplicates, then test filling an empty field without changing populated fields.
 5. Check consent revocation, quota recovery and large address books before considering wider use. Keep publishing disabled.
-
 
 ## Version 0.2.0
 
@@ -49,3 +48,7 @@ Run npm.cmd run check with the browser configured as described in README.md. The
 ## Version 0.3.3
 
 33 unit tests and isolated Chromium tests passed. Exact email lookup, ambiguous-match rejection, Google contact version checks and adding a new phone while preserving the old phone and populated fields are tested. Live account recapture remains for user verification.
+
+## Version 0.3.4
+
+35 unit tests and isolated Chromium integration cover the Marko Pantic / Ivy Exec signature format, including pipe-separated name, job title, department and company, two linked websites, disclosure-table postal address, and missing-field updates that preserve existing data. The extension now exposes department and a second website in the review form and Google Contacts payload. Live account testing still requires verification in the connected Google account.
