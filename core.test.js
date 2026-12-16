@@ -303,3 +303,24 @@ test("signature parser extracts title and contact name separately", () => {
   assert.equal(r.lastName, "Harper");
   assert.equal(r.title, "Director of Strategic Partnerships");
 });
+
+test("title directly after name is captured without role keywords", () => {
+  const [row] = signature("Morgan Vale\nCustomer Outcomes\nmorgan@example.org");
+  assert.equal(row.firstName, "Morgan");
+  assert.equal(row.lastName, "Vale");
+  assert.equal(row.title, "Customer Outcomes");
+});
+test("name directly after title still captures the title", () => {
+  const [row] = signature(
+    "Principal, Data Science\nMorgan Vale\nmorgan@example.org",
+  );
+  assert.equal(row.firstName, "Morgan");
+  assert.equal(row.title, "Principal, Data Science");
+});
+
+test("adjacent title detection skips field labels and signatures", () => {
+  const rows = signature(
+    "Alex Harper\nMobile: +1 212 555 0101\nhttps://example.org\nalex@example.org",
+  );
+  assert.equal(rows[0].title, "");
+});
