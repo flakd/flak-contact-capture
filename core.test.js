@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { signature, participants, merge, valid } from "./parse.js";
-import { message, index, create, person } from "./google.js";
+import {
+  message,
+  index,
+  create,
+  person,
+  findContactByEmail,
+  updateMissing,
+} from "./google.js";
 const headers = ["From", "To", "Cc", "Bcc", "Reply-To"].map((name) => ({
   name,
   value: '"Doe, Jane" <' + name + "@example.com>",
@@ -117,6 +124,7 @@ test("explicit enrichment preserves populated fields and checks version", async 
   };
   const keys = new Map([[row.email, "people/c123"]]);
   const record = {
+    resourceName: "people/c123",
     emailAddresses: [{ value: row.email }],
     names: [{ givenName: "Existing" }],
     metadata: { sources: [{ type: "CONTACT", etag: "current" }] },
@@ -238,24 +246,25 @@ test("explicit enrichment adds missing phone types without replacing existing nu
   const calls = [];
   t.mock.method(globalThis, "fetch", async (url, opts) => {
     calls.push(opts);
-    return Response.json({
-      emailAddresses: [{ value: email }],
-      metadata: { sources: [{ type: "CONTACT", etag: "v1" }] },
-      phoneNumbers: [
-        {
-          value: "+12125550100",
-          type: "work",
-          metadata: { source: { type: "CONTACT" } },
-        },
-      ],
-    });
+    return Response.json(
+      opts.method === "PATCH"
+        ? { resourceName: "people/c1" }
+        : {
+            resourceName: "people/c1",
+            emailAddresses: [{ value: email }],
+            metadata: { sources: [{ type: "CONTACT", etag: "v1" }] },
+            phoneNumbers: [
+              {
+                value: "+12125550100",
+                type: "work",
+                metadata: { source: { type: "CONTACT" } },
+              },
+            ],
+          },
+    );
   });
   const { fillMissing } = await import("./google.js");
-  await fillMissing(
-    "test",
-    { email, phone: "+12125550199", mobile: "+12125550101" },
-    keys,
-  );
+  await fillMissing("test", { email, mobile: "+12125550101" }, keys);
   assert.deepEqual(JSON.parse(calls[1].body).phoneNumbers, [
     { type: "work", value: "+12125550100" },
     { type: "mobile", value: "+12125550101" },
@@ -334,4 +343,73 @@ test("Pooja email signature extracts labeled UAE phone and mailto email", () => 
   assert.equal(row.mobile, undefined);
   assert.equal(row.firstName, "Pooja");
   assert.equal(row.lastName, "Kumbhani");
+});
+
+test("Pooja recapture locates exact email and adds phone without replacing existing data", async (t) => {
+  const current = {
+    resourceName: "people/pooja",
+    emailAddresses: [{ value: "pkumbhani@guidepointglobal.com" }],
+    names: [{ givenName: "Pooja", familyName: "Kumbhani" }],
+    organizations: [{ name: "Guidepoint" }],
+    phoneNumbers: [
+      {
+        value: "+971500000000",
+        type: "mobile",
+        metadata: { source: { type: "CONTACT" } },
+      },
+    ],
+    metadata: { sources: [{ type: "CONTACT", etag: "v7" }] },
+  };
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, opts) => {
+    calls.push({ url, opts });
+    if (url.includes("searchContacts"))
+      return Response.json({ results: [{ person: current }] });
+    if (opts.method === "PATCH")
+      return Response.json({ ...current, ...JSON.parse(opts.body) });
+    throw Error("unexpected request");
+  });
+  const row = signature(
+    "Pooja Kumbhani\n\np: +971 4 315 0604\n\ne: [pkumbhani@guidepointglobal.com](mailto:pkumbhani@guidepointglobal.com)",
+  )[0];
+  const match = await findContactByEmail("test", row.email);
+  assert.equal(match.resourceName, "people/pooja");
+  assert.equal(await updateMissing("test", row, match), true);
+  const patch = calls[1];
+  assert.equal(patch.opts.method, "PATCH");
+  assert.match(patch.url, /updatePersonFields=phoneNumbers/);
+  const body = JSON.parse(patch.opts.body);
+  assert.deepEqual(body.phoneNumbers, [
+    { value: "+971500000000", type: "mobile" },
+    { value: "+97143150604", type: "work" },
+  ]);
+  assert.deepEqual(body.metadata, {
+    sources: [{ type: "CONTACT", etag: "v7" }],
+  });
+  assert.equal(body.names, undefined);
+  assert.equal(body.organizations, undefined);
+});
+test("contact lookup refuses ambiguous matches without updating", async (t) => {
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      results: [
+        {
+          person: {
+            resourceName: "people/a",
+            emailAddresses: [{ value: "a@example.org" }],
+          },
+        },
+        {
+          person: {
+            resourceName: "people/b",
+            emailAddresses: [{ value: "a@example.org" }],
+          },
+        },
+      ],
+    }),
+  );
+  await assert.rejects(
+    findContactByEmail("test", "a@example.org"),
+    /Multiple contacts/,
+  );
 });
