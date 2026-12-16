@@ -1,6 +1,6 @@
 {
-  "name": "gmail-contact-capture",
-  "version": "0.3.4",
+  "name": "flak-contact-capture",
+  "version": "0.3.5",
   "description": "",
   "scripts": {
     "test": "node --test",
