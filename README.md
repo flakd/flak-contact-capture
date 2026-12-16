@@ -1,21 +1,25 @@
-# Contact Capture
+# Flak Contact Capture
 
-A local Chrome Manifest V3 extension for capturing Gmail participants and selected contact details. Version 0.3.4 is a private test build.
+A local Chrome Manifest V3 extension for capturing Gmail participants and selected contact details. Version 0.3.5 is a private test build.
 
 ## Right-click capture
 
-After an update, reload Contact Capture at chrome://extensions and refresh already-open Gmail tabs once. Open a Gmail message and right-click inside its expanded body. Choose **Capture contact** from Chrome's menu. If Gmail shows its own menu, try a blank part of the message body. The extension opens a separate review window immediately and requests Google authorization when required. No toolbar, manual Connect or Rescan step is normally needed. A successful Gmail capture also resumes automatic header collection for the browser session. Review the displayed destination account before saving.
+After an update, reload Flak Contact Capture at chrome://extensions and refresh already-open Gmail tabs once. Open a Gmail message and right-click inside its expanded body. Choose **Capture contact** from Chrome's menu. If Gmail shows its own menu, try a blank part of the message body. The extension opens a separate review window immediately, next to the pointer on Gmail and copy-enabled sites, or on the same display as the Chrome window elsewhere, and requests Google authorization when required. No toolbar, manual Connect or Rescan step is normally needed. A successful Gmail capture also resumes automatic header collection for the browser session. Review the displayed destination account before saving.
+
+Repeated right-click captures reuse that one review window. It is moved beside the new click, brought to the front and refreshed with the queue, so no extra windows open and the first one is never closed. Close it any time; the next capture opens a fresh one.
+
+After you reload the extension, Gmail tabs that were already open keep a disconnected copy of the old page script. It now stays silent instead of logging `Extension context invalidated` errors, but pointer placement and automatic header collection only work again after you refresh those tabs.
 
 The window shows participants for the clicked message. If the click cannot be tied to one message, it uses the expanded messages. Chrome may ask for consent on first use or when authorization expires. A manual capture queues results for review. Clicking Save writes the displayed contacts only. Existing automatic collection and auto-save settings still apply independently to message-open events.
 
-For signature details, highlight the signature first, or let the extension recognize one visible Gmail-marked signature outside quoted replies. A signature lacking an email can use a single sender. An automatically detected signature with a conflicting address is ignored. Signatures created in other clients often lack Gmail markup. Highlight them manually. On another webpage select the relevant text before right-clicking, or right-click an email link.
+For signature details, highlight the signature first (extra lines above it, such as `--` or message text, are fine), or let the extension recognize one visible Gmail-marked signature outside quoted replies. A signature lacking an email can use a single sender. An automatically detected signature with a conflicting address is ignored. Signatures created in other clients often lack Gmail markup. Highlight them manually. On another webpage select the relevant text before right-clicking, or right-click an email link.
 
 Review first and last names, postal address, telephone, mobile, fax, email, job title, department, company, website and a second website such as LinkedIn. Phone labels such as p:, t:, m:, c:, cell and fax determine the type. The label p: maps to telephone. Unlabeled numbers default to telephone. Only the first number of each type is retained. Names and postal lines are heuristic, particularly for compound names and international addresses. Use international numbers with a leading plus when editing. No geocoding or remote signature parsing is used.
 
 ## Try without connecting
 
 1. Open chrome://extensions in Chrome. Turn on Developer mode and select Load unpacked.
-2. Choose C:\dev\proj\gmail-contact-capture\dist. Pin Contact Capture. Check the extension ID is akcmmoiilandlkgnjbnfodloopdihpbg.
+2. Choose the dist folder inside this project. Pin Flak Contact Capture. Check the extension ID is akcmmoiilandlkgnjbnfodloopdihpbg.
 3. Paste the sample below in the popup and click Extract contacts. Review the name, phone, website and email. Clear the queue after testing.
 
    Jane Example  
