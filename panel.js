@@ -45,8 +45,10 @@ function card(row) {
     mobile: "Mobile",
     fax: "Fax",
     company: "Company",
+    department: "Department",
     title: "Job title",
     url: "Website",
+    website2: "Website 2",
   })) {
     const input = document.createElement("input");
     input.name = name;
