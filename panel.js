@@ -69,7 +69,7 @@ for (const type of ["connect", "pause", "clear"])
   el(type).onclick = () => run(type, { revision });
 el("auto").onchange = () => run("auto", { enabled: el("auto").checked });
 el("parse").onclick = () => run("selection", { text: el("clip").value });
-el("save").onclick = () => {
+el("save").onclick = async () => {
   const rows = Array.from(document.querySelectorAll("fieldset"), (box) => {
     const fields = Array.from(box.querySelectorAll("input"), (x) => [
       x.name,
@@ -79,7 +79,24 @@ el("save").onclick = () => {
     row.email = row.email.toLowerCase();
     return row;
   });
-  run("save", { rows, revision, fill: el("fill").checked });
+  if (!rows.length) {
+    status("No contacts selected.", true);
+    return;
+  }
+  el("save").disabled = true;
+  el("clear").disabled = true;
+  el("save").textContent = "Saving...";
+  status(
+    "Checking Google Contacts and saving " + rows.length + " contact(s)...",
+  );
+
+  try {
+    await run("save", { rows, revision, fill: el("fill").checked });
+  } finally {
+    el("save").textContent = "Save to Google Contacts";
+    el("clear").disabled = false;
+    el("save").disabled = !document.querySelector("fieldset");
+  }
 };
 async function siteState() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
