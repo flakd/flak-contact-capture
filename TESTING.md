@@ -41,3 +41,7 @@ Run npm.cmd run check with the browser configured as described in README.md. The
 ## Version 0.3.1
 
 29 tests passed. Name-adjacent title tests cover keyword-free titles above or below the name.
+
+## Version 0.3.2
+
+31 tests passed. Added the user's Pooja Kumbhani signature as a regression fixture. Verified UAE +971 number normalization and linked mailto address extraction. Exclusion filters apply only to title inference.
