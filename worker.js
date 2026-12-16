@@ -7,6 +7,7 @@ import {
   findContactByEmail,
   updateMissing,
 } from "./google.js";
+import { popupBounds } from "./window-position.js";
 const store = chrome.storage.session;
 const popup = chrome.runtime.getURL("panel.html");
 chrome.runtime.onInstalled.addListener(() =>
@@ -18,6 +19,7 @@ chrome.runtime.onInstalled.addListener(() =>
   }),
 );
 let cache;
+let reviewWindowQueue = Promise.resolve();
 async function auth(interactive = false) {
   if (!chrome.runtime.getManifest().oauth2)
     throw Error("Preview only. Configure client.txt and rebuild.");
@@ -75,6 +77,11 @@ async function handle(m, sender) {
             target: { tabId, frameIds: [info.frameId || 0] },
             func: () => ({
               text: window.getSelection()?.toString().slice(0, 4097),
+              links: [...document.querySelectorAll("a[href]")]
+                .filter((a) => window.getSelection()?.containsNode(a, true))
+                .map((a) => a.href)
+                .filter((href) => /^https?:/i.test(href))
+                .slice(0, 10),
               ids: [...document.querySelectorAll("[data-legacy-message-id]")]
                 .filter((e) => e.querySelector(".a3s")?.getClientRects().length)
                 .map((e) => e.dataset.legacyMessageId),
@@ -84,7 +91,8 @@ async function handle(m, sender) {
         target = results[0]?.result;
       }
       const text = info.selectionText ? target?.text || info.selectionText : "";
-      let details = text ? signature(text) : [];
+      const links = text ? target?.links || [] : [];
+      let details = text ? signature(text, "", links) : [];
       const ids = gmail ? target?.ids || [] : [];
       if (ids.length) {
         const { token, email } = await auth(true);
@@ -95,9 +103,13 @@ async function handle(m, sender) {
         for (const id of ids) added.push(...(await message(token, id)));
         const senders = added.filter((x) => x.source === "from");
         if (text && !details.length && senders.length === 1)
-          details = signature(text, senders[0].email);
+          details = signature(text, senders[0].email, links);
         if (!text && target?.marked && senders.length === 1) {
-          const parsed = signature(target.marked, senders[0].email);
+          const parsed = signature(
+            target.marked,
+            senders[0].email,
+            target.markedLinks || [],
+          );
           if (
             parsed.length === 1 &&
             (!parsed[0].email || parsed[0].email === senders[0].email)
@@ -145,7 +157,7 @@ async function handle(m, sender) {
         new URL(sender.url).origin !== "https://mail.google.com"
       )
         return;
-      added = signature(m.text);
+      added = signature(m.text, "", m.links);
       if (!added.length) return;
       if (added.length === 1 && !added[0].email) {
         const from = (await message(await tokenFor(state), m.id)).filter(
@@ -301,17 +313,126 @@ function enqueue(m, s) {
 }
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId !== "collect") return;
-  // Queue first so the new window's initial read waits for the capture to finish.
-  enqueue({ type: "context", info, tabId: tab.id });
-  chrome.windows.create({
-    url: popup + "#capture",
-    type: "popup",
-    width: 550,
-    height: 760,
-    focused: true,
+  enqueue({ type: "context", info, tabId: tab.id }).then((state) => {
+    if (state?.rows)
+      chrome.runtime
+        .sendMessage({ type: "captureReviewUpdated" })
+        .catch(() => {});
+  });
+  showReviewWindow(tab).catch(() => {});
+});
+
+async function freshPointer(tabId) {
+  // The page's contextmenu message can arrive just after the menu click.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const { capturePosition } = await store.get("capturePosition");
+    if (
+      capturePosition?.tabId === tabId &&
+      Date.now() - capturePosition.time < 30000
+    )
+      return capturePosition;
+    await new Promise((done) => setTimeout(done, 50));
+  }
+  return null;
+}
+
+async function displayReviewWindow(tab) {
+  const pointer = await freshPointer(tab.id);
+  const { reviewWindowId } = await store.get("reviewWindowId");
+  await store.remove("capturePosition");
+  let source;
+  try {
+    source = await chrome.windows.get(tab.windowId);
+  } catch {
+    source = await chrome.windows.getLastFocused();
+  }
+  const bounds = popupBounds(source, pointer);
+  let existing;
+  if (Number.isInteger(reviewWindowId)) {
+    try {
+      existing = await chrome.windows.get(reviewWindowId);
+    } catch {
+      await store.remove("reviewWindowId");
+    }
+  }
+  // Chrome rejects bounds mostly off-screen. Fall back to the source window's
+  // display, then to plain focus, so a capture still shows its review window.
+  const fallback = popupBounds(source, null);
+  const attempts = [bounds, fallback, {}];
+  if (existing) {
+    for (const place of attempts) {
+      try {
+        await chrome.windows.update(existing.id, { ...place, focused: true });
+        return;
+      } catch {}
+    }
+    return;
+  }
+  for (const place of attempts) {
+    try {
+      const created = await chrome.windows.create({
+        url: popup + "#capture",
+        type: "popup",
+        width: 550,
+        height: 760,
+        ...place,
+        focused: true,
+      });
+      await store.set({ reviewWindowId: created.id });
+      return;
+    } catch {}
+  }
+}
+
+function showReviewWindow(tab) {
+  const task = reviewWindowQueue.then(() => displayReviewWindow(tab));
+  reviewWindowQueue = task.catch(() => {});
+  return task;
+}
+
+chrome.windows.onRemoved.addListener((windowId) => {
+  store.get("reviewWindowId").then(({ reviewWindowId }) => {
+    if (reviewWindowId === windowId) store.remove("reviewWindowId");
   });
 });
+
 chrome.runtime.onMessage.addListener((m, s, reply) => {
+  if (s.id === chrome.runtime.id && m.type === "captureReviewUpdated") return;
+  if (s.id === chrome.runtime.id && m.type === "capturePosition") {
+    const url = s.url || "";
+    const gmail = url.startsWith("https://mail.google.com/");
+    const acceptPosition = async () => {
+      if (!s.tab?.id || (!gmail && !(await isApprovedCopyOrigin(url)))) return;
+      const validCoordinate = (value) =>
+        Number.isFinite(value) && Math.abs(value) <= 100000;
+      const screen = m.screen || {};
+      const validScreen =
+        Number.isFinite(screen.left) &&
+        Number.isFinite(screen.top) &&
+        Number.isFinite(screen.width) &&
+        Number.isFinite(screen.height) &&
+        screen.width > 0 &&
+        screen.width <= 20000 &&
+        screen.height > 0 &&
+        screen.height <= 20000;
+      if (!validCoordinate(m.x) || !validCoordinate(m.y) || !validScreen)
+        return;
+      await store.set({
+        capturePosition: {
+          tabId: s.tab.id,
+          x: m.x,
+          y: m.y,
+          screen,
+          time: Date.now(),
+        },
+      });
+    };
+    acceptPosition().then(
+      () => reply({ ok: true }),
+      () => reply({ ok: false }),
+    );
+    return true;
+  }
   if (
     s.id !== chrome.runtime.id ||
     (s.url !== popup &&
@@ -336,3 +457,17 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   );
   return true;
 });
+
+async function isApprovedCopyOrigin(url) {
+  try {
+    const origin = new URL(url).origin + "/*";
+    const id = "copy-" + encodeURIComponent(origin);
+    return (
+      (await chrome.scripting.getRegisteredContentScripts({ ids: [id] }))
+        .length > 0 &&
+      (await chrome.permissions.contains({ origins: [origin] }))
+    );
+  } catch {
+    return false;
+  }
+}
