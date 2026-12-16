@@ -52,3 +52,7 @@ Run npm.cmd run check with the browser configured as described in README.md. The
 ## Version 0.3.4
 
 35 unit tests and isolated Chromium integration cover the Marko Pantic / Ivy Exec signature format, including pipe-separated name, job title, department and company, two linked websites, disclosure-table postal address, and missing-field updates that preserve existing data. The extension now exposes department and a second website in the review form and Google Contacts payload. Live account testing still requires verification in the connected Google account.
+
+## Version 0.3.5
+
+Parsing was checked against the exact strings Chromium returns for a Gmail-marked signature (innerText) and a highlighted message (getSelection), with and without a `--` line and message text above the signature. Both now give name, title, department, company, both websites and the postal address, and the sender email fallback is kept. Link addresses behind short link text are passed from Gmail. Unit tests cover these strings, display clamping and stale extension-context messaging. Isolated Chromium tests confirm a repeated right-click capture reuses, focuses and repositions the single review window. Live Gmail and Google account checks remain for the user.
