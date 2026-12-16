@@ -37,3 +37,7 @@ Run npm.cmd run check with the browser configured as described in README.md. The
 ## Version 0.3.0
 
 27 unit tests, isolated Chromium integration and npm audit passed. Tests now assert the createContact field mask requests names, addresses, phone numbers, URLs and organization title. Title extraction is tested against a common-role signature. Live account verification of the save path remains incomplete.
+
+## Version 0.3.1
+
+29 tests passed. Name-adjacent title tests cover keyword-free titles above or below the name.
