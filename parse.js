@@ -112,15 +112,22 @@ export function signature(text, fallbackEmail = "") {
     "executive",
     "representative",
     "customer",
+    "principal",
+    "data",
+    "science",
     "success",
     "technology",
     "product",
     "operations",
     "architect",
     "analyst",
+    "principal",
+    "data",
+    "science",
   ]);
   const looksLikeName = (value) => {
-    const parts = value.split(/\s+/);
+    const parts = value.replace(/,$/, "").split(/\s+/);
+    if (parts.some((word) => !/^\p{Lu}/u.test(word))) return false;
     return (
       parts.length >= 2 &&
       parts.length <= 4 &&
@@ -134,14 +141,44 @@ export function signature(text, fallbackEmail = "") {
       })
     );
   };
-  const name = first && looksLikeName(first) ? first : "";
+  const candidateNameIndex = lines.findIndex(
+    (line) =>
+      !/(?:^|\s)(?:https?:|www\.)|@/.test(line) &&
+      looksLikeName(
+        line.replace(/^(?:name\s*:\s*|(?:Dr|Mr|Mrs|Ms)\.?\s+)/i, ""),
+      ),
+  );
+  const name =
+    candidateNameIndex >= 0
+      ? lines[candidateNameIndex].replace(
+          /^(?:name\s*:\s*|(?:Dr|Mr|Mrs|Ms)\.?\s+)/i,
+          "",
+        )
+      : first && looksLikeName(first)
+        ? first
+        : "";
+  const nextLine =
+    candidateNameIndex >= 0 ? lines[candidateNameIndex + 1] || "" : "";
+  const commonTitle = (line) =>
+    /\b(director|manager|president|vice president|chief|officer|engineer|consultant|specialist|coordinator|founder|owner|partner|sales|marketing|business development|strategic|account executive|customer success|architect|analyst|operations|representative)\b/i.test(
+      line,
+    );
+  const titleCandidate = (line) =>
+    line.length < 120 &&
+    !looksLikeName(line) &&
+    !/^(?:email|e-mail|phone|telephone|tel|mobile|cell|fax|website|address|linkedin)\s*:/i.test(
+      line,
+    ) &&
+    !/@|(?:https?:|www\.)/i.test(line) &&
+    !findPhoneNumbersInText(line, "US").length;
+  const beforeName =
+    candidateNameIndex > 0 ? lines[candidateNameIndex - 1] : "";
   const title =
-    lines.find(
-      (line) =>
-        /\b(director|manager|president|vice president|chief|officer|engineer|consultant|specialist|coordinator|founder|owner|partner|sales|marketing|business development|strategic|account executive|customer success|architect|analyst|operations|representative)\b/i.test(
-          line,
-        ) && line.length < 120,
-    ) || "";
+    nextLine && titleCandidate(nextLine)
+      ? nextLine
+      : beforeName && titleCandidate(beforeName)
+        ? beforeName
+        : lines.find((line) => commonTitle(line) && line.length < 120) || "";
   const website = text
     .replace(pattern, " ")
     .match(
