@@ -118,3 +118,15 @@ body.review {
 .review label:has(#auto) {
   display: none;
 }
+
+footer {
+  flex-wrap: wrap;
+  gap: 8px;
+  z-index: 2;
+  border-top: 1px solid #bbcecb;
+}
+footer #status {
+  box-sizing: border-box;
+  flex: 0 0 100%;
+  margin: 0;
+}
