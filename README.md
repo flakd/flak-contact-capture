@@ -1,6 +1,6 @@
 # Contact Capture
 
-A local Chrome Manifest V3 extension for capturing Gmail participants and selected contact details. Version 0.3.1 is a private test build.
+A local Chrome Manifest V3 extension for capturing Gmail participants and selected contact details. Version 0.3.2 is a private test build.
 
 ## Right-click capture
 
@@ -10,7 +10,7 @@ The window shows participants for the clicked message. If the click cannot be ti
 
 For signature details, highlight the signature first, or let the extension recognize one visible Gmail-marked signature outside quoted replies. A signature lacking an email can use a single sender. An automatically detected signature with a conflicting address is ignored. Signatures created in other clients often lack Gmail markup. Highlight them manually. On another webpage select the relevant text before right-clicking, or right-click an email link.
 
-Review first and last names, postal address, telephone, mobile, fax, email and website. Phone labels such as Tel, M, Cell and Fax determine the type. Unlabeled numbers default to telephone. Only the first number of each type is retained. Names and postal lines are heuristic, particularly for compound names and international addresses. Use international numbers with a leading plus when editing. No geocoding or remote signature parsing is used.
+Review first and last names, postal address, telephone, mobile, fax, email and website. Phone labels such as p:, t:, m:, c:, cell and fax determine the type. The label p: maps to telephone. Unlabeled numbers default to telephone. Only the first number of each type is retained. Names and postal lines are heuristic, particularly for compound names and international addresses. Use international numbers with a leading plus when editing. No geocoding or remote signature parsing is used.
 
 ## Try without connecting
 
@@ -44,7 +44,7 @@ Save shows progress and the result immediately above the button. Check the accou
 ## Daily use
 
 - Expand a Gmail message after connecting. The extension requests From, To, Cc and Bcc from Google for the message ID. Collapsed messages and mailbox history are outside the scan. Spam, trash and drafts are skipped. Only Bcc values returned to your account are available. Your own address, mailing lists and automated senders can be included.
-- Highlight a signature with the mouse inside Gmail to queue details for review. Include an email or phone. For a phone-only signature the extension tries the single From address. Check quoted or forwarded messages carefully. Multiple emails produce separate rows without assigning a shared name or phone. Parsing uses labeled phone types and normalizes bare website domains. Local numbers default to US. The parser recognizes common titles and checks the line directly below a name, even when the title has no role keywords. When the title is above the name, it checks the preceding line. It skips email, phone, website and labeled contact lines. Verify inferred titles before saving.
+- Highlight a signature with the mouse inside Gmail to queue details for review. Include an email or phone. For a phone-only signature the extension tries the single From address. Check quoted or forwarded messages carefully. Multiple emails produce separate rows without assigning a shared name or phone. Parsing uses labeled phone types and normalizes bare website domains. Local numbers default to US. For titles, exclusions for email, phone and website lines apply only to title inference. Those fields are extracted separately. The parser recognizes common titles and checks the line directly below a name, even when the title has no role keywords. When the title is above the name, it checks the preceding line. It skips email, phone, website and labeled contact lines. Verify inferred titles before saving.
 - Exclude unwanted rows and edit fields before saving. Edits are temporary until Save. Closing the popup or changing settings can discard unsaved edits. Reopen it if capture occurs while it is open.
 - Existing email matches are skipped by default. To enrich an existing contact, review the signature, check Fill empty fields and save. This fills absent name, address, website or organization groups for one matching contact. Missing phone types can be added while preserving existing contact numbers.
 - Auto-save creates **real** new contacts for subsequent Gmail participants and copied emails. Existing pending rows, highlights, paste and context menu captures remain for review. Disable copy on sensitive sites. A malicious page or sender can supply misleading contact details. Review mode is recommended.
