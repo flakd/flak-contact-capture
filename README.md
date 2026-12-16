@@ -1,6 +1,6 @@
 # Contact Capture
 
-A local Chrome Manifest V3 extension for capturing Gmail participants and selected contact details. Version 0.2.0 is a private test build.
+A local Chrome Manifest V3 extension for capturing Gmail participants and selected contact details. Version 0.2.1 is a private test build.
 
 ## Right-click capture
 
@@ -36,6 +36,10 @@ You can also select text on an ordinary webpage and right-click Capture contact.
 ## Repeat a Gmail capture
 
 Open the extension from the Gmail tab. If Gmail shows off, click Connect Google. Keep auto-save unchecked for testing. Expand a message and click Rescan Gmail to request the headers again, including after clearing the queue. Manual rescans only queue results for review. Matching emails merge into existing rows. The capture counter advances even when the row count stays the same. After an extension update, reload Gmail to replace the old content script.
+
+## Save feedback
+
+Save shows progress and the result immediately above the button. Check the account and Created / Updated / Skipped counts. A skipped match already exists. On failure, review the remaining rows and error before retrying. If confirmation is uncertain, check Google Contacts first. Reloading the extension clears pending rows.
 
 ## Daily use
 
