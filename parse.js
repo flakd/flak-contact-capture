@@ -83,11 +83,65 @@ export function signature(text, fallbackEmail = "") {
         ),
     )
     ?.replace(/^(?:name\s*:\s*|(?:Dr|Mr|Mrs|Ms)\.?\s+)/i, "");
-  const name =
-    first &&
-    /^\p{L}[\p{L} .,\u2019'-]{0,60}\s\p{L}[\p{L} .\u2019'-]*$/u.test(first)
-      ? first
-      : "";
+  const ignored = new Set([
+    "director",
+    "manager",
+    "president",
+    "vice",
+    "chief",
+    "officer",
+    "engineer",
+    "consultant",
+    "specialist",
+    "coordinator",
+    "founder",
+    "owner",
+    "partner",
+    "sales",
+    "marketing",
+    "business",
+    "development",
+    "strategic",
+    "account",
+    "senior",
+    "junior",
+    "lead",
+    "head",
+    "global",
+    "regional",
+    "executive",
+    "representative",
+    "customer",
+    "success",
+    "technology",
+    "product",
+    "operations",
+    "architect",
+    "analyst",
+  ]);
+  const looksLikeName = (value) => {
+    const parts = value.split(/\s+/);
+    return (
+      parts.length >= 2 &&
+      parts.length <= 4 &&
+      parts.every((word) => {
+        const normalized = word.replace(/[^\p{L}]/gu, "").toLocaleLowerCase();
+        return (
+          normalized.length > 1 &&
+          !ignored.has(normalized) &&
+          /^\p{Lu}/u.test(word)
+        );
+      })
+    );
+  };
+  const name = first && looksLikeName(first) ? first : "";
+  const title =
+    lines.find(
+      (line) =>
+        /\b(director|manager|president|vice president|chief|officer|engineer|consultant|specialist|coordinator|founder|owner|partner|sales|marketing|business development|strategic|account executive|customer success|architect|analyst|operations|representative)\b/i.test(
+          line,
+        ) && line.length < 120,
+    ) || "";
   const website = text
     .replace(pattern, " ")
     .match(
@@ -110,6 +164,7 @@ export function signature(text, fallbackEmail = "") {
       email: emails[0] || fallbackEmail,
       ...phones,
       ...splitName(name),
+      title,
       address,
       url,
       source: "selection",
