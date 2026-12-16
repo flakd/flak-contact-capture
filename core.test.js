@@ -413,3 +413,67 @@ test("contact lookup refuses ambiguous matches without updating", async (t) => {
     /Multiple contacts/,
   );
 });
+
+test("Ivy Exec signature maps name, title, department, company, links and address", () => {
+  const text = `*Marko Pantic | Head of Research | Market Insights | Ivy Exec*\\
+*[https://ivyexec.com/about](https://ivyexec.com/about) | Follow Us: [https://www.linkedin.com/ivy-exec](https://www.linkedin.com/ivy-exec)* &#x20;
+| This email was sent by: **Ivy Exec**<br>[49 W 38th St](https://www.google.com/maps/search/49+W+38th+St?entry=gmail\\&source=g), 12a<br>New York City, NY 10018 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- |`;
+  const [row] = signature(text, "marko@ivyexec.com");
+  assert.equal(row.firstName, "Marko");
+  assert.equal(row.lastName, "Pantic");
+  assert.equal(row.title, "Head of Research");
+  assert.equal(row.department, "Market Insights");
+  assert.equal(row.company, "Ivy Exec");
+  assert.equal(row.url, "https://ivyexec.com/about");
+  assert.equal(row.website2, "https://www.linkedin.com/ivy-exec");
+  assert.equal(row.address, "49 W 38th St, 12a, New York City, NY 10018");
+  const payload = person(row);
+  assert.equal(payload.organizations[0].department, "Market Insights");
+  assert.deepEqual(
+    payload.urls.map((x) => x.value),
+    [row.url, row.website2],
+  );
+});
+
+test("enrichment adds second website and missing organization details safely", async (t) => {
+  const email = "marko@example.org";
+  const current = {
+    resourceName: "people/marko",
+    emailAddresses: [{ value: email }],
+    urls: [{ value: "https://ivyexec.com/about", type: "work" }],
+    organizations: [{ name: "Ivy Exec", title: "Head of Research" }],
+    metadata: { sources: [{ type: "CONTACT", etag: "v1" }] },
+  };
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, opts) => {
+    calls.push({ url, opts });
+    return Response.json(
+      opts.method === "PATCH"
+        ? { resourceName: current.resourceName }
+        : current,
+    );
+  });
+  const row = {
+    email,
+    url: "https://ivyexec.com/about",
+    website2: "https://www.linkedin.com/ivy-exec",
+    company: "Ivy Exec",
+    title: "Head of Research",
+    department: "Market Insights",
+  };
+  assert.equal(await updateMissing("test", row, current), true);
+  assert.match(calls[0].url, /updatePersonFields=urls,organizations/);
+  const patch = JSON.parse(calls[0].opts.body);
+  assert.deepEqual(patch.urls, [
+    { value: "https://ivyexec.com/about", type: "work" },
+    { value: "https://www.linkedin.com/ivy-exec" },
+  ]);
+  assert.deepEqual(patch.organizations, [
+    {
+      name: "Ivy Exec",
+      title: "Head of Research",
+      department: "Market Insights",
+    },
+  ]);
+});
