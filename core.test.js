@@ -99,7 +99,7 @@ test("Google integration with pagination, metadata, duplicates, failed write", a
   assert.equal(calls.length, 6);
   assert.equal(
     new URL(calls[4].url).searchParams.get("personFields"),
-    "metadata,emailAddresses,phoneNumbers",
+    "metadata,emailAddresses,names,addresses,phoneNumbers,urls,organizations",
   );
   assert.ok(
     calls.every(
@@ -293,4 +293,13 @@ test("missing or mismatched Google confirmation never counts as saved", async (t
     );
   assert.equal(keys.size, 0);
   assert.equal(await create("test", { mobile: "+12125550100" }, keys), true);
+});
+
+test("signature parser extracts title and contact name separately", () => {
+  const [r] = signature(
+    "Alex Harper\nDirector of Strategic Partnerships\nNorthwind Labs\nEmail: alex@northwind.example\nMobile: +1 212 555 0188",
+  );
+  assert.equal(r.firstName, "Alex");
+  assert.equal(r.lastName, "Harper");
+  assert.equal(r.title, "Director of Strategic Partnerships");
 });
