@@ -33,7 +33,7 @@ const manifest = {
   manifest_version: 3,
   key,
   name: "Contact Capture",
-  version: "0.2.1",
+  version: "0.3.0",
   minimum_chrome_version: "116",
   description:
     "Collect Gmail participants and selected contact details for Google Contacts.",
