@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { popupBounds } from "./window-position.js";
 const ext = fs.mkdtempSync(path.join(os.tmpdir(), "capture-test-"));
 fs.cpSync("dist", ext, { recursive: true });
 const file = path.join(ext, "manifest.json");
@@ -20,6 +21,8 @@ const browser = await chromium.launchPersistentContext("", {
   executablePath: process.env.CHROME_BIN,
   channel: "chromium",
   headless: true,
+  // Report the real display to pages, as normal Chrome does.
+  viewport: null,
   args: ["--disable-extensions-except=" + ext, "--load-extension=" + ext],
 });
 try {
@@ -256,29 +259,76 @@ try {
     ),
     [{ email: "unrelated@example.org" }],
   );
-  await review.close();
   await mail.evaluate(() => {
     const body = document.querySelector(".a3s");
     window.getSelection().removeAllRanges();
     body.innerHTML =
-      '<div class="gmail_signature">Alex Harper<br>Mobile: 212-555-0188</div><blockquote><div class="gmail_signature">Wrong Name<br>Fax: 212-555-0102</div></blockquote>';
+      '<div class="gmail_signature">Alex Harper<br>Mobile: 212-555-0188<br><a href="https://www.linkedin.com/in/alex-harper">LinkedIn</a></div><blockquote><div class="gmail_signature">Wrong Name<br>Fax: 212-555-0102</div></blockquote>';
   });
   await worker.evaluate(() => {
     globalThis.secondBatch = true;
   });
-  const next = browser.waitForEvent("page", { timeout: 5000 });
-  await worker.evaluate(async () => {
+  const captureScreen = await mail.evaluate(() => ({
+    x: Math.round(screen.availLeft + screen.availWidth / 2),
+    y: Math.round(screen.availTop + screen.availHeight / 2),
+    screen: {
+      left: screen.availLeft,
+      top: screen.availTop,
+      width: screen.availWidth,
+      height: screen.availHeight,
+    },
+  }));
+  const existingWindow = await worker.evaluate(async (point) => {
     const [tab] = await chrome.tabs.query({ url: "https://mail.google.com/*" });
+    const window = await chrome.windows.get(tab.windowId);
+    const { reviewWindowId } =
+      await chrome.storage.session.get("reviewWindowId");
+    await chrome.storage.session.set({
+      capturePosition: { ...point, tabId: tab.id, time: Date.now() },
+    });
     testMenu({ menuItemId: "collect", pageUrl: tab.url }, tab);
-  });
-  const plain = await next;
+    return { id: reviewWindowId, source: window };
+  }, captureScreen);
+  const plain = review;
   plain.setDefaultTimeout(4000);
   await plain.getByText("Review \u00b7 4").waitFor();
+  assert.equal(
+    browser.pages().filter((candidate) => candidate.url().includes("#capture"))
+      .length,
+    1,
+  );
+  const expectedBounds = popupBounds(existingWindow.source, captureScreen);
+  // Repositioning runs alongside the queue refresh, so wait for it to settle.
+  let reusedWindow;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    reusedWindow = await worker.evaluate(
+      (id) => chrome.windows.get(id),
+      existingWindow.id,
+    );
+    if (
+      reusedWindow.left === expectedBounds.left &&
+      reusedWindow.top === expectedBounds.top
+    )
+      break;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  assert.equal(reusedWindow.id, existingWindow.id);
+  assert.equal(reusedWindow.focused, true);
+  assert.equal(reusedWindow.left, expectedBounds.left);
+  assert.equal(reusedWindow.top, expectedBounds.top);
+  console.log(
+    "Repeated context capture reused one review window and repositioned it on the clicked display",
+  );
   assert.equal(
     await plain.locator("[name=mobile]").first().inputValue(),
     "+12125550188",
   );
   assert.equal(await plain.locator("[name=fax]").first().inputValue(), "");
+  // The link text says only "LinkedIn"; its hidden address must be kept.
+  assert.equal(
+    await plain.locator("[name=url]").first().inputValue(),
+    "https://www.linkedin.com/in/alex-harper",
+  );
   assert.equal(
     await plain.locator("[name=firstName]").first().inputValue(),
     "Alex",
