@@ -116,6 +116,24 @@ async function handle(m, sender) {
           )
             details = parsed;
         }
+        if (
+          !text &&
+          !details.length &&
+          target?.bodyText &&
+          senders.length === 1
+        ) {
+          const parsed = signature(
+            target.bodyText,
+            senders[0].email,
+            target.bodyLinks || [],
+          );
+          if (
+            parsed.length === 1 &&
+            (!parsed[0].email || parsed[0].email === senders[0].email) &&
+            sameName(parsed[0], senders[0])
+          )
+            details = parsed;
+        }
         if (senders.length === 1 && details.length === 1 && !details[0].email)
           details[0].email = senders[0].email;
       } else if (!text && /^mailto:/i.test(info.linkUrl || "")) {
@@ -255,17 +273,21 @@ async function handle(m, sender) {
       let saved = 0,
         skipped = 0,
         updated = 0;
+      const touched = [];
+      state.contactLink = "";
       for (const row of targets) {
         let outcome = "skipped";
         if (await create(token, row, cache.keys)) {
           saved++;
           outcome = "created";
+          touched.push(row.email ? cache.keys.get(row.email) : null);
         } else if (m.type === "save" && row.email) {
           const contact = await findContactByEmail(token, row.email);
           if (contact) {
             if (await updateMissing(token, row, contact)) {
               updated++;
               outcome = "updated";
+              touched.push(contact.resourceName);
             } else skipped++;
           } else skipped++;
         } else skipped++;
@@ -284,6 +306,13 @@ async function handle(m, sender) {
           state.email;
         await persist(state);
       }
+      // One saved contact: "Open Google Contacts" goes straight to it.
+      const one = [...new Set(touched)];
+      state.contactLink =
+        one.length === 1 && /^people\/[\w-]+$/.test(one[0] || "")
+          ? "https://contacts.google.com/person/" + one[0].slice(7)
+          : "";
+      await persist(state);
     }
   } catch (e) {
     state.error = true;
@@ -457,6 +486,19 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   );
   return true;
 });
+
+// Accept an unmarked signature only when its name matches the sender's name.
+function sameName(found, sender) {
+  const words = (row) =>
+    [row.firstName, row.lastName]
+      .join(" ")
+      .toLocaleLowerCase()
+      .split(/\s+/)
+      .filter((x) => x.length > 1);
+  const a = words(found);
+  const b = words(sender);
+  return a.length >= 2 && b.length >= 2 && a.every((x) => b.includes(x));
+}
 
 async function isApprovedCopyOrigin(url) {
   try {
