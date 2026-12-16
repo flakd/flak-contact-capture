@@ -592,3 +592,72 @@ test("content scripts ignore messaging after the extension context is invalidate
     assert.doesNotThrow(() => handlers.contextmenu?.(event), file);
   }
 });
+
+test("sender display name with a pipe keeps the person and company apart", () => {
+  const [row] = participants([
+    {
+      name: "From",
+      value: '"Marko Pantic | Ivy Exec" <marko@example.org>',
+    },
+  ]);
+  assert.equal(row.firstName, "Marko");
+  assert.equal(row.lastName, "Pantic");
+  assert.equal(row.company, "Ivy Exec");
+});
+
+test("unmarked signature at the end of a message body parses", () => {
+  const body =
+    "Hi Flak,\n\nFollowing up on our research panel. Let me know a good time.\n\nBest,\n" +
+    ivySelection.split("\n\n")[1];
+  const [row] = signature(body, "marko@example.org", [
+    "https://ivyexec.com/about",
+    "https://www.linkedin.com/ivy-exec",
+  ]);
+  assert.equal(row.firstName, "Marko");
+  assert.equal(row.title, "Head of Research");
+  assert.equal(row.company, "Ivy Exec");
+  assert.equal(row.website2, "https://www.linkedin.com/ivy-exec");
+});
+
+test("long Gmail message body keeps only the signature block links", () => {
+  const body = [
+    "If you are interested in participating please complete this 5-minute survey.",
+    "https://www.surveymonkey.com/r/IE256485",
+    "To protect your data, please do not share this link with anyone else. This email is sent exclusively to Roy Example (roy@example.net).",
+    "Additionally, feel free to share the following link with for this study.",
+    "Thank you so much for your time thus far!",
+    "Best,",
+    "Marko Pantic | Head of Research | Market Insights | Ivy Exec",
+    "https://ivyexec.com/about | Follow Us: https://www.linkedin.com/ivy-exec",
+    "This email was sent by: Ivy Exec",
+    "49 W 38th St, 12a",
+    "New York City, NY 10018",
+    "Unsubscribe here. support@example.com",
+  ].join("\n");
+  const [row] = signature(body, "marko@example.org", [
+    {
+      href: "https://www.surveymonkey.com/r/IE256485",
+      label: "https://www.surveymonkey.com/r/IE256485",
+    },
+    { href: "https://example.org/refer", label: "for this study" },
+    { href: "https://ivyexec.com/about", label: "https://ivyexec.com/about" },
+    {
+      href: "https://www.linkedin.com/ivy-exec",
+      label: "https://www.linkedin.com/ivy-exec",
+    },
+    {
+      href: "https://www.google.com/maps/search/49+W+38th+St",
+      label: "49 W 38th St",
+    },
+    { href: "https://example.org/unsubscribe?id=1", label: "here" },
+  ]);
+  assert.equal(row.email, "marko@example.org");
+  assert.equal(row.firstName, "Marko");
+  assert.equal(row.lastName, "Pantic");
+  assert.equal(row.title, "Head of Research");
+  assert.equal(row.department, "Market Insights");
+  assert.equal(row.company, "Ivy Exec");
+  assert.equal(row.url, "https://ivyexec.com/about");
+  assert.equal(row.website2, "https://www.linkedin.com/ivy-exec");
+  assert.equal(row.address, "49 W 38th St, 12a, New York City, NY 10018");
+});
