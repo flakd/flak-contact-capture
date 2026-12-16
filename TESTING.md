@@ -45,3 +45,7 @@ Run npm.cmd run check with the browser configured as described in README.md. The
 ## Version 0.3.2
 
 31 tests passed. Added the user's Pooja Kumbhani signature as a regression fixture. Verified UAE +971 number normalization and linked mailto address extraction. Exclusion filters apply only to title inference.
+
+## Version 0.3.3
+
+33 unit tests and isolated Chromium tests passed. Exact email lookup, ambiguous-match rejection, Google contact version checks and adding a new phone while preserving the old phone and populated fields are tested. Live account recapture remains for user verification.
