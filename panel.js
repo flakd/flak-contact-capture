@@ -16,6 +16,10 @@ async function run(type, data = {}) {
   try {
     const state = await chrome.runtime.sendMessage({ type, ...data, review });
     status(state.status, state.error);
+    el("contacts").href = state.contactLink || "https://contacts.google.com/";
+    el("contacts").textContent = state.contactLink
+      ? "Open saved contact"
+      : "Open Google Contacts";
     if (!state.rows) return;
     revision = state.revision;
     el("profile").textContent =
