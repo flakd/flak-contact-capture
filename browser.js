@@ -357,6 +357,11 @@ try {
   console.log("Visible progress, failed save, retained rows and retry passed");
   await plain.click("#save");
   await plain.getByText(/Created 4/).waitFor();
+  // Several contacts saved: the link stays on the Google Contacts home page.
+  assert.equal(
+    await plain.locator("#contacts").getAttribute("href"),
+    "https://contacts.google.com/",
+  );
   const saved = await worker.evaluate(() => writes.slice(5));
   assert.equal(saved.length, 4);
   assert.deepEqual(saved[0].names, [
