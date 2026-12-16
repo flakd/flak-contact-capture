@@ -48,9 +48,19 @@ export function participants(headers) {
 export function signature(text, fallbackEmail = "") {
   if (typeof text !== "string" || text.length > 4096)
     throw Error("Select up to 4096 characters");
+  const rawText = text;
+  const signatureLinks = rawText.split(
+    /this email was sent by|unsubscribe/i,
+  )[0];
+  const links = extractLinks(signatureLinks).filter(
+    (x) => !/google\.[^/]+\/maps\//i.test(x.value),
+  );
+  text = normalizeSignature(rawText);
   const emails = [
     ...new Set(
-      (text.match(pattern) || []).filter(valid).map((x) => x.toLowerCase()),
+      [...(rawText.match(pattern) || []), ...(text.match(pattern) || [])]
+        .filter(valid)
+        .map((x) => x.toLowerCase()),
     ),
   ];
   if (emails.length > 1)
@@ -69,11 +79,10 @@ export function signature(text, fallbackEmail = "") {
         : "phone";
     phones[key] ??= match.number.number;
   }
-  if (!emails.length && !Object.keys(phones).length && !fallbackEmail)
-    return [];
   const lines = text
-    .split(/\r?\n|\s+\|\s+/)
-    .map(clean)
+    .split(/\r?\n/)
+    .map((line) => clean(line.replace(/^\s*\|+|\|+\s*$/g, "")))
+    .filter((line) => !/^[-|\s]+$/.test(line))
     .filter(Boolean);
   const first = lines
     .find(
@@ -141,6 +150,22 @@ export function signature(text, fallbackEmail = "") {
       })
     );
   };
+  const headerLine = rawText
+    .split(/\r?\n/)[0]
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/\*+/g, "")
+    .replace(/\\+$/, "")
+    .trim();
+  const pipeLine = headerLine.includes("|") ? headerLine : "";
+  const pipeParts = pipeLine
+    ? pipeLine
+        .replace(/^\*/, "")
+        .replace(/\*$/, "")
+        .split("|")
+        .map((x) => x.replace(/\*+/g, "").trim())
+    : [];
   const candidateNameIndex = lines.findIndex(
     (line) =>
       !/(?:^|\s)(?:https?:|www\.)|@/.test(line) &&
@@ -149,14 +174,16 @@ export function signature(text, fallbackEmail = "") {
       ),
   );
   const name =
-    candidateNameIndex >= 0
-      ? lines[candidateNameIndex].replace(
-          /^(?:name\s*:\s*|(?:Dr|Mr|Mrs|Ms)\.?\s+)/i,
-          "",
-        )
-      : first && looksLikeName(first)
-        ? first
-        : "";
+    pipeParts.length >= 2
+      ? pipeParts[0]
+      : candidateNameIndex >= 0
+        ? lines[candidateNameIndex].replace(
+            /^(?:name\s*:\s*|(?:Dr|Mr|Mrs|Ms)\.?\s+)/i,
+            "",
+          )
+        : first && looksLikeName(first)
+          ? first
+          : "";
   const nextLine =
     candidateNameIndex >= 0 ? lines[candidateNameIndex + 1] || "" : "";
   const commonTitle = (line) =>
@@ -174,20 +201,31 @@ export function signature(text, fallbackEmail = "") {
   const beforeName =
     candidateNameIndex > 0 ? lines[candidateNameIndex - 1] : "";
   const title =
-    nextLine && titleCandidate(nextLine)
-      ? nextLine
-      : beforeName && titleCandidate(beforeName)
-        ? beforeName
-        : lines.find((line) => commonTitle(line) && line.length < 120) || "";
-  const website = text
-    .replace(pattern, " ")
-    .match(
-      /(?:https?:\/\/|www\.)[^\s<>"]{1,300}|(?<![@\w.-])(?:[a-z0-9-]+\.)+[a-z]{2,24}(?:\/[^\s<>"]*)?/i,
-    )?.[0]
-    ?.replace(/[.,;)]+$/, "");
+    pipeParts.length >= 2
+      ? pipeParts[1]
+      : nextLine && titleCandidate(nextLine)
+        ? nextLine
+        : beforeName && titleCandidate(beforeName)
+          ? beforeName
+          : lines.find((line) => commonTitle(line) && line.length < 120) || "";
+  const department = pipeParts.length >= 4 ? pipeParts[2] : "";
+  const company = pipeParts.length >= 4 ? pipeParts[3].replace(/\*$/, "") : "";
+  const urls = links
+    .filter((x) => x.type === "url")
+    .map((x) => x.value.replace(/&amp;/gi, "&"));
+  const website =
+    urls[0] ||
+    text
+      .replace(pattern, " ")
+      .match(
+        /(?:https?:\/\/|www\.)[^\s<>"]{1,300}|(?<![@\w.-])(?:[a-z0-9-]+\.)+[a-z]{2,24}(?:\/[^\s<>"]*)?/i,
+      )?.[0]
+      ?.replace(/[.,;)]+$/, "");
   const url =
     website && !/^https?:/i.test(website) ? "https://" + website : website;
-  const address = postal(lines);
+  const website2 = urls.find((x) => x !== url) || "";
+  const disclosure = lines.findIndex((x) => /this email was sent by/i.test(x));
+  const address = postal(disclosure >= 0 ? lines.slice(disclosure) : lines);
   if (
     !emails.length &&
     !Object.keys(phones).length &&
@@ -202,8 +240,11 @@ export function signature(text, fallbackEmail = "") {
       ...phones,
       ...splitName(name),
       title,
+      department,
+      company,
       address,
       url,
+      website2,
       source: "selection",
     },
   ];
@@ -212,7 +253,7 @@ export function signature(text, fallbackEmail = "") {
 // Prefer explicit labels. Preserve postal lines together without sending text to a geocoder.
 function postal(lines) {
   const start = lines.findIndex((x) =>
-    /^(?:(?:office |mailing |business )?address\s*:|p\.?\s*o\.?\s+box\s+\d+|\d+[\w-]*\s+.+\b(?:st(?:reet)?|ave(?:nue)?|rd|road|blvd|boulevard|ln|lane|dr(?:ive)?|pl(?:ace)?|way|pkwy|parkway|hwy|highway|ct|court|square|plaza|terrace|broadway)\b)/i.test(
+    /^(?:(?:office |mailing |business )?address\s*:|p\.?\s*o\.?\s+box\s+\d+|\d+[\w-]*\s+.+\b(?:st(?:reet)?|ave(?:nue)?|rd|road|blvd|boulevard|ln|lane|dr(?:ive)?|pl(?:ace)?|way|pkwy|parkway|hwy|highway|ct|court|square|plaza|terrace|broadway)\b|\d+[\w-]*\s+[\p{L}][\p{L} .'-]{2,},)/iu.test(
       x,
     ),
   );
@@ -226,7 +267,7 @@ function postal(lines) {
   for (const line of lines.slice(start + 1, start + 4)) {
     if (
       !parts[0] ||
-      /^(?:suite|ste\.?|floor|fl\.?|unit|apt|#|USA$|United States|Canada$|UK$)|^\d+(?:st|nd|rd|th) floor|^[\p{L} .'-]+,\s*[\p{L} .'-]+(?:\s+\d{4,6})?|^[\p{L} .'-]+\s+[A-Z]{2}\s+\d{5}/iu.test(
+      /^(?:suite|ste\.?|floor|fl\.?|unit|apt|#|USA$|United States|Canada$|UK$)|^\d+(?:st|nd|rd|th) floor|^\d+[a-z]?\b|^[\p{L} .'-]+,\s*[\p{L} .'-]+(?:\s+\d{4,6})?|^[\p{L} .'-]+,\s*[A-Z]{2}\s+\d{5}/iu.test(
         line,
       )
     ) {
@@ -235,6 +276,70 @@ function postal(lines) {
     } else break;
   }
   return parts.join(", ");
+}
+export function extractLinks(input) {
+  const found = [];
+  const re = /\[([^\]]+)\]\((https?:[^)]+)\)/gi;
+  for (const match of input.matchAll(re))
+    found.push({
+      label: match[1],
+      value: match[2].replace(/&amp;/gi, "&"),
+      type: "url",
+    });
+  const html = /<a\b[^>]*href=["'](https?:[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  for (const match of input.matchAll(html))
+    found.push({
+      label: match[2].replace(/<[^>]+>/g, "").trim(),
+      value: match[1].replace(/&amp;/gi, "&"),
+      type: "url",
+    });
+  return [...new Map(found.map((x) => [x.value, x])).values()];
+}
+export function normalizeSignature(input) {
+  if (typeof input !== "string")
+    throw Error("Signature text must be a string.");
+  let text = input.slice(0, 12000);
+  // Convert Gmail link/image HTML into visible text, retaining addresses hidden in hrefs.
+  text = text.replace(
+    /<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi,
+    (_, href, label) => {
+      const visible = label
+        .replace(/<[^>]*>/g, " ")
+        .replace(/&(?:nbsp|#160);/gi, " ")
+        .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+        .replace(/&amp;/gi, "&")
+        .replace(/&lt;/gi, "<")
+        .replace(/&gt;/gi, ">")
+        .trim();
+      const mail = href.match(/^mailto:([^?]+)/i)?.[1];
+      return [visible, mail ? decodeURIComponent(mail) : ""]
+        .filter(Boolean)
+        .join(" ");
+    },
+  );
+  text = text
+    .replace(/<br\s*\/?\s*>/gi, "\n")
+    .replace(/<\/(?:div|p|tr|td|li|h[1-6])\s*>/gi, "\n")
+    .replace(/<[^>]*>/g, " ");
+  text = text
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'");
+  text = text.replace(
+    /\[([^\]]+)\]\(mailto:([^)?]+)(?:\?[^)]*)?\)/gi,
+    (_, label, address) => label + " " + decodeURIComponent(address),
+  );
+  text = text.replace(/\[([^\]]+)\]\((https?:[^)]+)\)/gi, "$1");
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/[ \t]+/g, " ").trim())
+    .filter(Boolean)
+    .join("\n")
+    .slice(0, 4096);
 }
 function splitName(name) {
   const comma = name.match(/^([^,]+),\s*(.+)$/);
