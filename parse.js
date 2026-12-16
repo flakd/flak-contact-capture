@@ -36,9 +36,14 @@ export function participants(headers) {
       throw Error("Unrecognized address header");
     for (const x of entries) {
       if (!valid(x.address)) throw Error("Unsupported email format");
+      // Display names like "Marko Pantic | Ivy Exec" carry the company too.
+      const [person, ...rest] = clean(x.name)
+        .split(/\s+\|\s+/)
+        .map((part) => part.trim());
       found.push({
         email: x.address.toLowerCase(),
-        ...splitName(clean(x.name)),
+        ...splitName(person || ""),
+        ...(rest.length === 1 && rest[0] ? { company: rest[0] } : {}),
         source: name.toLowerCase(),
       });
     }
@@ -46,10 +51,18 @@ export function participants(headers) {
   return merge([], found);
 }
 export function signature(text, fallbackEmail = "", hrefs = []) {
-  const extraLinks = (Array.isArray(hrefs) ? hrefs : [])
-    .filter((x) => typeof x === "string" && /^https?:\/\//i.test(x))
-    .slice(0, 10)
-    .map((x) => x.slice(0, 300));
+  // Links may be plain hrefs or { href, label } from the visible link text.
+  const linkItems = (Array.isArray(hrefs) ? hrefs : [])
+    .map((x) => (typeof x === "string" ? { href: x, label: "" } : x))
+    .filter(
+      (x) =>
+        typeof x?.href === "string" &&
+        /^https?:\/\//i.test(x.href) &&
+        !/unsubscribe|google\.[^/]+\/maps\//i.test(x.href) &&
+        !/unsubscribe|^here$/i.test((x.label || "").trim()),
+    )
+    .slice(0, 20)
+    .map((x) => ({ href: x.href.slice(0, 300), label: String(x.label || "") }));
   if (typeof text !== "string" || text.length > 4096)
     throw Error("Select up to 4096 characters");
   const rawText = text;
@@ -60,13 +73,27 @@ export function signature(text, fallbackEmail = "", hrefs = []) {
     (x) => !/google\.[^/]+\/maps\//i.test(x.value),
   );
   text = normalizeSignature(rawText);
+  // When a "Name | Title" line exists, emails in the message above it (such as
+  // "sent exclusively to you@...") are not the signer's and must not split rows.
+  const pipeStart = rawText.search(
+    /^[\s*_]*\p{Lu}[\p{L}'.-]+(?:\s+\p{Lu}[\p{L}'.-]+){1,3}\s*\|/mu,
+  );
+  // Mailing footers ("This email was sent by", unsubscribe, support links)
+  // are not the signer's contact details.
+  const emailRaw = (pipeStart > 0 ? rawText.slice(pipeStart) : rawText).split(
+    /this email was sent by|unsubscribe/i,
+  )[0];
+  const emailText = pipeStart > 0 ? normalizeSignature(emailRaw) : text;
   const emails = [
     ...new Set(
-      [...(rawText.match(pattern) || []), ...(text.match(pattern) || [])]
+      [...(emailRaw.match(pattern) || []), ...(emailText.match(pattern) || [])]
         .filter(valid)
         .map((x) => x.toLowerCase()),
     ),
   ];
+  // Several addresses but one is the known sender: that one is the signer.
+  if (emails.length > 1 && fallbackEmail && emails.includes(fallbackEmail))
+    emails.splice(0, emails.length, fallbackEmail);
   if (emails.length > 1)
     return emails.map((email) => ({ email, source: "selection" }));
   const phones = {};
@@ -176,6 +203,22 @@ export function signature(text, fallbackEmail = "", hrefs = []) {
           looksLikeName(parts[0])
         );
       }) || "";
+  // Text above "Name | Title" belongs to the message, not the signature.
+  const region = pipeLine
+    ? rawText.slice(Math.max(0, rawText.indexOf(pipeLine.split("|")[0].trim())))
+    : rawText;
+  const regionText = normalizeSignature(
+    region.split(/this email was sent by|unsubscribe/i)[0],
+  );
+  const extraLinks = linkItems
+    .filter(
+      (x) =>
+        !pipeLine ||
+        !x.label.trim() ||
+        regionText.includes(x.label.trim()) ||
+        regionText.includes(x.href),
+    )
+    .map((x) => x.href);
   const pipeParts = pipeLine
     ? pipeLine.split("|").map((x) => x.replace(/\*+/g, "").trim())
     : [];
@@ -225,9 +268,8 @@ export function signature(text, fallbackEmail = "", hrefs = []) {
   const company = pipeParts.length >= 4 ? pipeParts[3].replace(/\*$/, "") : "";
   // Plain-text URLs matter because Gmail innerText and selections drop markup.
   const plainUrls = (
-    normalizeSignature(signatureLinks)
-      .replace(pattern, " ")
-      .match(/https?:\/\/[^\s<>"|]{1,300}/gi) || []
+    regionText.replace(pattern, " ").match(/https?:\/\/[^\s<>"|]{1,300}/gi) ||
+    []
   )
     .map((x) => x.replace(/[.,;)]+$/, ""))
     .filter((x) => !/google\.[^/]+\/maps\//i.test(x));
@@ -235,6 +277,12 @@ export function signature(text, fallbackEmail = "", hrefs = []) {
     ...new Set([
       ...links
         .filter((x) => x.type === "url")
+        .filter(
+          (x) =>
+            !pipeLine ||
+            regionText.includes(x.label) ||
+            regionText.includes(x.value),
+        )
         .map((x) => x.value.replace(/&amp;/gi, "&")),
       ...plainUrls,
       ...extraLinks.filter((x) => !/google\.[^/]+\/maps\//i.test(x)),
