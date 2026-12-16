@@ -1,6 +1,6 @@
 # Contact Capture
 
-A local Chrome Manifest V3 extension for capturing Gmail participants and selected contact details. Version 0.2.1 is a private test build.
+A local Chrome Manifest V3 extension for capturing Gmail participants and selected contact details. Version 0.3.0 is a private test build.
 
 ## Right-click capture
 
@@ -18,10 +18,10 @@ Review first and last names, postal address, telephone, mobile, fax, email and w
 2. Choose C:\dev\proj\gmail-contact-capture\dist. Pin Contact Capture. Check the extension ID is akcmmoiilandlkgnjbnfodloopdihpbg.
 3. Paste the sample below in the popup and click Extract contacts. Review the name, phone, website and email. Clear the queue after testing.
 
-    Jane Example  
-    jane@example.org  
-    +1 212 555 0100  
-    https://example.org
+   Jane Example  
+   jane@example.org  
+   +1 212 555 0100  
+   https://example.org
 
 You can also select text on an ordinary webpage and right-click Capture contact. The review window opens automatically. For passive copy capture, open the popup on a trusted site, choose Enable copy, grant that site and reload. Disable it from the same site. Copy capture reads selected text during trusted copy events in the top frame. It skips editable controls and does not poll the system clipboard. Restricted pages, embedded frames, images and programmatic clipboard writes may not work.
 
@@ -35,7 +35,7 @@ You can also select text on an ordinary webpage and right-click Capture contact.
 
 ## Repeat a Gmail capture
 
-Open the extension from the Gmail tab. If Gmail shows off, click Connect Google. Keep auto-save unchecked for testing. Expand a message and click Rescan Gmail to request the headers again, including after clearing the queue. Manual rescans only queue results for review. Matching emails merge into existing rows. The capture counter advances even when the row count stays the same. After an extension update, reload Gmail to replace the old content script.
+Open the extension from the Gmail tab. If Gmail shows off, click Connect Google. Keep auto-save unchecked for testing. Expand a message and click Rescan Gmail to request the headers again, including after clearing the queue. Manual rescans only queue results for review. Right-click capture opens a scoped review window. Saving writes the reviewed fields through Google People API and shows the account and results. Matching emails merge into existing rows. The capture counter advances even when the row count stays the same. After an extension update, reload Gmail to replace the old content script.
 
 ## Save feedback
 
@@ -44,7 +44,7 @@ Save shows progress and the result immediately above the button. Check the accou
 ## Daily use
 
 - Expand a Gmail message after connecting. The extension requests From, To, Cc and Bcc from Google for the message ID. Collapsed messages and mailbox history are outside the scan. Spam, trash and drafts are skipped. Only Bcc values returned to your account are available. Your own address, mailing lists and automated senders can be included.
-- Highlight a signature with the mouse inside Gmail to queue details for review. Include an email or phone. For a phone-only signature the extension tries the single From address. Check quoted or forwarded messages carefully. Multiple emails produce separate rows without assigning a shared name or phone. Parsing uses labeled phone types and normalizes bare website domains. Local numbers default to US. Edit company and job title manually.
+- Highlight a signature with the mouse inside Gmail to queue details for review. Include an email or phone. For a phone-only signature the extension tries the single From address. Check quoted or forwarded messages carefully. Multiple emails produce separate rows without assigning a shared name or phone. Parsing uses labeled phone types and normalizes bare website domains. Local numbers default to US. The parser recognizes common titles such as director, manager, engineer, sales and partnerships. It captures the title independently of the name. Verify it before saving.
 - Exclude unwanted rows and edit fields before saving. Edits are temporary until Save. Closing the popup or changing settings can discard unsaved edits. Reopen it if capture occurs while it is open.
 - Existing email matches are skipped by default. To enrich an existing contact, review the signature, check Fill empty fields and save. This fills absent name, address, website or organization groups for one matching contact. Missing phone types can be added while preserving existing contact numbers.
 - Auto-save creates **real** new contacts for subsequent Gmail participants and copied emails. Existing pending rows, highlights, paste and context menu captures remain for review. Disable copy on sensitive sites. A malicious page or sender can supply misleading contact details. Review mode is recommended.
