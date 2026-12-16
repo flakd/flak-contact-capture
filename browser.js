@@ -95,8 +95,20 @@ try {
         });
       if (url.includes("/connections")) return Response.json({});
       if (url.includes("createContact")) {
+        if (globalThis.rejectNext) {
+          globalThis.rejectNext = false;
+          await new Promise((resolve) => {
+            globalThis.releaseFailure = resolve;
+          });
+          return new Response(null, { status: 403 });
+        }
         writes.push(JSON.parse(opts.body));
-        return Response.json({ resourceName: "people/c" + writes.length });
+        if (!new URL(url).searchParams.has("personFields"))
+          return new Response(null, { status: 400 });
+        return Response.json({
+          ...writes.at(-1),
+          resourceName: "people/c" + writes.length,
+        });
       }
       throw Error("Unexpected request");
     };
@@ -275,6 +287,24 @@ try {
   console.log(
     "No selection, marked signature, quote exclusion and queue isolation passed",
   );
+  await worker.evaluate(() => {
+    globalThis.rejectNext = true;
+  });
+  await plain.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await plain.click("#save");
+  await plain.getByText("Saving...", { exact: true }).waitFor();
+  assert.equal(await plain.locator("#save").isDisabled(), true);
+  await until(() => !!globalThis.releaseFailure);
+  await worker.evaluate(() => globalThis.releaseFailure());
+  await plain.getByText(/Google HTTP 403/).waitFor();
+  assert.ok(
+    await plain
+      .locator("#status")
+      .evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight),
+  );
+  assert.equal(await plain.locator("fieldset").count(), 4);
+  assert.equal(await worker.evaluate(() => writes.length), 5);
+  console.log("Visible progress, failed save, retained rows and retry passed");
   await plain.click("#save");
   await plain.getByText(/Created 4/).waitFor();
   const saved = await worker.evaluate(() => writes.slice(5));
