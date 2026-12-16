@@ -18,9 +18,9 @@ function selectedLinks(root = document) {
         root !== document ||
         (selection?.rangeCount && selection.containsNode(a, true)),
     )
-    .map((a) => a.href)
-    .filter((href) => /^https?:/i.test(href))
-    .slice(0, 10);
+    .filter((a) => /^https?:/i.test(a.href))
+    .map((a) => ({ href: a.href, label: (a.innerText || "").trim() }))
+    .slice(0, 20);
 }
 function expandedIds() {
   const current = new Set();
@@ -131,7 +131,30 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
   );
   const marked = signatures.length === 1 ? signatures[0].innerText : "";
   const text = window.getSelection()?.toString().slice(0, 4097);
+  // Signatures from other mail programs lack Gmail markup. Offer the end of the
+  // clicked message (before any quoted reply) so the worker can match it to the sender.
+  let bodyText = "";
+  let bodyLinks = [];
+  if (body && !text && signatures.length !== 1) {
+    bodyText = body.innerText || "";
+    const quotes = [
+      ...body.querySelectorAll("blockquote,.gmail_quote,.gmail_extra"),
+    ];
+    for (const quote of quotes) {
+      const start = (quote.innerText || "").trim().slice(0, 40);
+      const at = start ? bodyText.indexOf(start) : -1;
+      if (at >= 0) bodyText = bodyText.slice(0, at);
+    }
+    bodyText = bodyText.trim().slice(-2000);
+    bodyLinks = [...body.querySelectorAll("a[href]")]
+      .filter((a) => !a.closest("blockquote,.gmail_quote,.gmail_extra"))
+      .filter((a) => /^https?:/i.test(a.href))
+      .map((a) => ({ href: a.href, label: (a.innerText || "").trim() }))
+      .slice(-20);
+  }
   reply({
+    bodyText,
+    bodyLinks,
     ids: selected,
     marked: marked.length <= 4096 ? marked : "",
     markedLinks: signatures.length === 1 ? selectedLinks(signatures[0]) : [],
