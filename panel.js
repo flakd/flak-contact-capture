@@ -133,10 +133,14 @@ el("site").onclick = async () => {
 if (!review) siteState();
 run("read");
 
+chrome.runtime.onMessage.addListener((message) => {
+  if (review && message.type === "captureReviewUpdated") run("read");
+});
+
 el("rescan").onclick = async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.url?.startsWith("https://mail.google.com/")) {
-    status("Open Contact Capture from a Gmail tab.", true);
+    status("Open Flak Contact Capture from a Gmail tab.", true);
     return;
   }
   el("rescan").disabled = true;
