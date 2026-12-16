@@ -150,7 +150,7 @@ try {
     location.hash = "inbox/thread";
   });
   await until(async () =>
-    (await chrome.storage.session.get()).status.includes("Skipped 4"),
+    (await chrome.storage.session.get()).status.includes("Already present 4"),
   );
   console.log("Manual review-only rescan and rapid Gmail reopen passed");
   const countBefore = await worker.evaluate(
@@ -163,7 +163,7 @@ try {
   await until(
     async () =>
       (await chrome.storage.session.get()).captures > 0 &&
-      (await chrome.storage.session.get()).status.includes("Skipped 4"),
+      (await chrome.storage.session.get()).status.includes("Already present 4"),
   );
   await page.waitForFunction(
     async (n) => (await chrome.storage.session.get()).captures > n,
