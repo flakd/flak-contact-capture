@@ -1,61 +1,228 @@
-# Flak Contact Capture
+# Flak Contact Capture (FCC)
 
-A local Chrome Manifest V3 extension for capturing Gmail participants and selected contact details. Version 0.3.5 is a private test build.
+A private Chrome extension that turns Gmail senders, recipients and email signatures into Google Contacts:
+right-click a message, check the details in a small review window, and save.
 
-## Right-click capture
+Nothing is saved until you click **Save to Google Contacts** (unless you switch on auto-save). Existing contacts are
+never overwritten: only empty fields are filled in.
 
-After an update, reload Flak Contact Capture at chrome://extensions and refresh already-open Gmail tabs once. Open a Gmail message and right-click inside its expanded body. Choose **Capture contact** from Chrome's menu. If Gmail shows its own menu, try a blank part of the message body. The extension opens a separate review window immediately, next to the pointer on Gmail and copy-enabled sites, or on the same display as the Chrome window elsewhere, and requests Google authorization when required. No toolbar, manual Connect or Rescan step is normally needed. A successful Gmail capture also resumes automatic header collection for the browser session. Review the displayed destination account before saving.
+Version 0.3.6 is a private test build.
 
-Repeated right-click captures reuse that one review window. It is moved beside the new click, brought to the front and refreshed with the queue, so no extra windows open and the first one is never closed. Close it any time; the next capture opens a fresh one.
+---
 
-After you reload the extension, Gmail tabs that were already open keep a disconnected copy of the old page script. It now stays silent instead of logging `Extension context invalidated` errors, but pointer placement and automatic header collection only work again after you refresh those tabs.
+## Contents
+- [Quick start](#quick-start)
+- [Feature outline](#feature-outline)
+- [Right-click capture](#right-click-capture)
+- [Review window](#review-window)
+- [What gets parsed](#what-gets-parsed)
+- [Saving to Google Contacts](#saving-to-google-contacts)
+- [Other ways to capture](#other-ways-to-capture)
+- [Set up Google access](#set-up-google-access)
+- [Updating](#updating)
+- [Requirements](#requirements)
+- [Safety and security](#safety-and-security)
+- [Troubleshooting](#troubleshooting)
+- [Testing](#testing)
+- [Project layout](#project-layout)
+- [License](#license)
 
-The window shows participants for the clicked message. If the click cannot be tied to one message, it uses the expanded messages. Chrome may ask for consent on first use or when authorization expires. A manual capture queues results for review. Clicking Save writes the displayed contacts only. Existing automatic collection and auto-save settings still apply independently to message-open events.
+---
 
-For signature details, highlight the signature first (extra lines above it, such as `--` or message text, are fine), or let the extension recognize one visible Gmail-marked signature outside quoted replies. A signature lacking an email can use a single sender. An automatically detected signature with a conflicting address is ignored. Signatures created in other clients often lack Gmail markup. Highlight them manually. On another webpage select the relevant text before right-clicking, or right-click an email link.
+## Quick start
 
-Review first and last names, postal address, telephone, mobile, fax, email, job title, department, company, website and a second website such as LinkedIn. Phone labels such as p:, t:, m:, c:, cell and fax determine the type. The label p: maps to telephone. Unlabeled numbers default to telephone. Only the first number of each type is retained. Names and postal lines are heuristic, particularly for compound names and international addresses. Use international numbers with a leading plus when editing. No geocoding or remote signature parsing is used.
-
-## Try without connecting
-
-1. Open chrome://extensions in Chrome. Turn on Developer mode and select Load unpacked.
-2. Choose the dist folder inside this project. Pin Flak Contact Capture. Check the extension ID is akcmmoiilandlkgnjbnfodloopdihpbg.
-3. Paste the sample below in the popup and click Extract contacts. Review the name, phone, website and email. Clear the queue after testing.
+1. Build it (see [Testing](#testing) for the tools):
+   ```powershell
+   npm.cmd ci --ignore-scripts
+   npm.cmd run build
+   ```
+2. Open `chrome://extensions`, turn on **Developer mode** and click **Load unpacked**.
+3. Choose the **`dist`** folder inside this project (not the project folder itself).
+4. Check the extension ID is **akcmmoiilandlkgnjbnfodloopdihpbg**. Pin Flak Contact Capture.
+5. To try it without Google: open the toolbar popup, paste the sample below, and click **Extract contacts**.
 
    Jane Example  
    jane@example.org  
    +1 212 555 0100  
    https://example.org
 
-You can also select text on an ordinary webpage and right-click Capture contact. The review window opens automatically. For passive copy capture, open the popup on a trusted site, choose Enable copy, grant that site and reload. Disable it from the same site. Copy capture reads selected text during trusted copy events in the top frame. It skips editable controls and does not poll the system clipboard. Restricted pages, embedded frames, images and programmatic clipboard writes may not work.
+To save to Google Contacts, finish [Set up Google access](#set-up-google-access) first.
 
-## Enable private Google access
+---
 
-1. Use a dedicated project in [Google Cloud](https://console.cloud.google.com/). Enable Gmail API and People API. Configure Google Auth Platform branding, audience and test users for your account. Keep the project in testing.
-2. Declare https://www.googleapis.com/auth/gmail.metadata and https://www.googleapis.com/auth/contacts in Data Access. Gmail metadata is a restricted scope. Check verification requirements before any distribution.
-3. Create a **Chrome Extension** OAuth client using item ID **akcmmoiilandlkgnjbnfodloopdihpbg**. This ID is derived from public.key. Keep that file stable. No private signing key or OAuth client secret is required.
-4. Put only the public OAuth client ID ending in .apps.googleusercontent.com in client.txt beside package.json. Run npm.cmd run build. Reload the extension and Gmail.
-5. Sign into Chrome with the same Google account as Gmail. Click Connect Google, review consent and check the displayed email. Start with automatic contact creation off while testing. This setting controls new Gmail contacts only and does not disable saving a contact you explicitly review. Use a separate profile for each account. A Gmail tab signed into another mailbox can produce a 404 or mismatched data.
+## Feature outline
 
-## Repeat a Gmail capture
+| Feature | What it does |
+|---|---|
+| Right-click capture | **Capture contact** on a Gmail message collects From, To, Cc and Bcc plus the sender's signature. |
+| Signature parsing | Name, job title, department, company, address, phone, mobile, fax, email and two websites. |
+| Hidden links | A link that says "LinkedIn" or "our website" is saved by its real address. |
+| Review window | Opens next to your click, is reused for every capture, and lets you edit or drop rows. |
+| Safe saving | New contacts are created; matching contacts only get their empty fields filled. |
+| Open saved contact | After saving exactly one contact, the link opens that contact in Google Contacts. |
+| Copy capture | Optional, per site: email addresses you copy on a site you approve are queued. |
+| Auto-save | Optional: new Gmail participants are created without review. Off by default. |
 
-Open the extension from the Gmail tab. If Gmail shows off, click Connect Google. Keep auto-save unchecked for testing. Expand a message and click Rescan Gmail to request the headers again, including after clearing the queue. Manual rescans only queue results for review. Right-click capture opens a scoped review window. Saving writes the reviewed fields through Google People API and shows the account and results. Matching emails merge into existing rows. The capture counter advances even when the row count stays the same. After an extension update, reload Gmail to replace the old content script.
+---
 
-## Save feedback
+## Right-click capture
 
-Save shows progress and the result immediately above the button. Check the account and Created / Updated / Skipped counts. A skipped match already exists. On failure, review the remaining rows and error before retrying. If confirmation is uncertain, check Google Contacts first. Reloading the extension clears pending rows.
+1. Open a message in Gmail so its body is expanded.
+2. Right-click inside the message and choose **Capture contact**. If Gmail shows its own menu, right-click a blank
+   part of the message.
+3. The review window opens. Google asks for permission the first time.
 
-## Daily use
+The extension finds the signature in this order:
+- **Your highlight.** Select the signature (extra lines above it, like `--` or message text, are fine).
+- **A signature Gmail has marked**, outside quoted replies.
+- **The end of the message**, for signatures written in other mail programs. This is kept only when the name in it
+  matches the sender's name, so a stranger's details in a forwarded message are not picked up.
 
-- Expand a Gmail message after connecting. The extension requests From, To, Cc and Bcc from Google for the message ID. Collapsed messages and mailbox history are outside the scan. Spam, trash and drafts are skipped. Only Bcc values returned to your account are available. Your own address, mailing lists and automated senders can be included.
-- Highlight a signature with the mouse inside Gmail to queue details for review. Include an email or phone. For a phone-only signature the extension tries the single From address. Check quoted or forwarded messages carefully. Multiple emails produce separate rows without assigning a shared name or phone. Parsing uses labeled phone types and normalizes bare website domains. Local numbers default to US. For titles, exclusions for email, phone and website lines apply only to title inference. Those fields are extracted separately. The parser recognizes common titles and checks the line directly below a name, even when the title has no role keywords. When the title is above the name, it checks the preceding line. It skips email, phone, website and labeled contact lines. Verify inferred titles before saving.
-- Exclude unwanted rows and edit fields before saving. Edits are temporary until Save. Closing the popup or changing settings can discard unsaved edits. Reopen it if capture occurs while it is open.
-- When you click Save, an exact email match is looked up in Google Contacts. If one contact matches, only missing fields are added. Existing populated fields are preserved. Missing phone numbers are added while keeping current numbers. Additional websites are appended, and missing title, department or company details are added to the existing organization record. Google confirms the exact record and its version before the update. Multiple contacts matching one email are left unchanged and reported for review. Auto-save remains limited to creating new contacts.
-- Auto-save creates **real** new contacts for subsequent Gmail participants and copied emails. Existing pending rows, highlights, paste and context menu captures remain for review. Disable copy on sensitive sites. A malicious page or sender can supply misleading contact details. Review mode is recommended.
-- Pause stops Gmail and automatic writes. Per-site copy registrations stay active for review until disabled. Clearing the queue leaves Google contacts untouched. Session data and auto-save reset on browser restart or extension reload. Remove the extension and revoke its access in Google Account settings to disconnect completely.
+A signature without an email address uses the sender's address. A successful capture also turns on automatic header
+collection for the rest of the browser session.
 
-## Development
+---
 
-Use Node 24 and npm. Run npm.cmd ci --ignore-scripts then npm.cmd run build. Load dist only. For browser tests install Chromium with npx.cmd playwright install chromium or set CHROME_BIN to a compatible Chromium executable. Run npm.cmd run check, npm.cmd audit and npm.cmd audit signatures. See [test notes](TESTING.md) and [research](RESEARCH.md).
+## Review window
 
-The worker serializes state changes and Google writes. Gmail and optional copy scripts send events. The popup renders text through DOM properties. parse.js handles normalization and google.js owns the HTTP boundary. Third-party licenses ship in dist/NOTICE.txt.
+- Opens beside the pointer on Gmail and on sites where copy capture is on. Elsewhere it opens on the same screen as
+  the Chrome window.
+- Every new capture **reuses the same window**: it moves to the new click, comes to the front and refreshes. No extra
+  windows open, and the first one is never closed. Close it any time; the next capture opens a fresh one.
+- Rows with the same email are merged. Edit any field before saving. Edits are kept only until you save or clear.
+- **Clear capture** empties the queue. It never deletes anything in Google Contacts.
+
+---
+
+## What gets parsed
+
+| Field | Notes |
+|---|---|
+| First and last name | From the signature or the sender's display name. "Marko Pantic \| Ivy Exec" gives Marko, Pantic and company Ivy Exec. |
+| Job title, department, company | "Name \| Title \| Department \| Company" lines are split in order. Otherwise the line next to the name is tried. |
+| Address | Labelled addresses, street lines, and "This email was sent by" footers. No geocoding. |
+| Telephone, mobile, fax | Labels such as p:, t:, m:, c:, cell and fax pick the type. Unlabelled numbers are telephone. US is the default country. |
+| Website, Website 2 | Only links inside the signature. Survey, referral, map and unsubscribe links are skipped. |
+| Email | Addresses in the mailing footer are ignored. When several remain and one is the sender's, the sender's is used. |
+
+Names and addresses are best guesses. Check them before saving, particularly compound names and international
+addresses.
+
+---
+
+## Saving to Google Contacts
+
+- Click **Save to Google Contacts**. The account shown at the top of the window is the one written to.
+- For each row, an exact email match is looked up first:
+  - **No match:** a new contact is created and Google's reply is checked before it counts as saved.
+  - **One match:** only empty fields are filled. Extra phone numbers and websites are added; nothing is replaced.
+  - **Several matches:** the contact is left alone and reported.
+- The result appears above the button: Created, Updated and Already present, with the account.
+- **Open saved contact:** when exactly one contact was created or updated, the link at the top opens that contact.
+  Otherwise it opens Google Contacts.
+
+---
+
+## Other ways to capture
+
+- **Any webpage:** select the contact text, right-click and choose **Capture contact**. Or right-click an email link.
+- **Copy capture:** open the popup on a site you trust and choose **Enable copy on this site**. Email addresses you
+  copy there are queued. It reads only your own copy actions in the top frame, never the clipboard itself. Turn it off
+  from the same button.
+- **Paste:** paste text into the popup and click **Extract contacts**.
+- **Rescan Gmail:** re-reads the headers of the open message, for example after clearing the queue.
+
+---
+
+## Set up Google access
+
+1. Use a dedicated project in [Google Cloud](https://console.cloud.google.com/). Enable **Gmail API** and
+   **People API**. Set up branding, audience and test users, and keep the project in testing.
+2. Under Data Access, add `https://www.googleapis.com/auth/gmail.metadata` and
+   `https://www.googleapis.com/auth/contacts`. Gmail metadata is a restricted scope: check Google's verification rules
+   before sharing the extension with anyone.
+3. Create a **Chrome Extension** OAuth client for item ID **akcmmoiilandlkgnjbnfodloopdihpbg**. The ID comes from
+   `public.key`, so keep that file unchanged. No client secret or private signing key is needed.
+4. Put only the client ID (ending in `.apps.googleusercontent.com`) in `client.txt` beside `package.json`, then run
+   `npm.cmd run build` and reload the extension.
+5. Sign in to Chrome with the same Google account as Gmail. Use a separate Chrome profile for each account.
+
+---
+
+## Updating
+
+1. Run `npm.cmd run build` (or unzip a release zip over `dist`).
+2. In `chrome://extensions`, click reload on Flak Contact Capture.
+3. **Refresh every open Gmail tab.** Tabs opened before the reload keep a disconnected copy of the old page script:
+   it stays silent, but pointer placement, unmarked signatures and automatic collection only work after a refresh.
+
+Reloading the extension also clears the review queue and turns auto-save off.
+
+---
+
+## Requirements
+
+- Google Chrome 116 or newer, on a desktop computer.
+- A Google account with Gmail and Google Contacts, and your own Google Cloud project (see above).
+- To build: Node.js 24 and npm.
+
+---
+
+## Safety and security
+
+- **Review first.** Manual captures are only queued. Auto-save is off by default and resets when the browser restarts.
+- **No overwrites.** Existing contacts only gain empty fields; Google's contact version is checked before each update.
+- **Minimal access.** Gmail access is metadata only (headers), and only From, To, Cc and Bcc are requested. Page text
+  is read only after your right-click, or on sites you approved for copy capture.
+- **No outside servers.** No analytics, remote code or backend. Data stays in the browser session and Google.
+- **Untrusted input.** A sender can put anything in a signature. Treat parsed details as claims, not verified identity.
+- To report a vulnerability privately, see [SECURITY.md](SECURITY.md).
+
+---
+
+## Troubleshooting
+
+See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md). The most common fix: reload the extension, then refresh Gmail.
+
+---
+
+## Testing
+
+Install the browser for the integration tests once with `npx.cmd playwright install chromium` (or set `CHROME_BIN`
+to a compatible Chromium). Then:
+
+```powershell
+npm.cmd run check
+npm.cmd audit
+npm.cmd audit signatures
+```
+
+`check` runs formatting, the unit tests, the build and the isolated Chromium tests. Tests never write to a real Google
+account. Results by version are in [docs/TESTING.md](docs/TESTING.md).
+
+---
+
+## Project layout
+
+| Path | Purpose |
+|---|---|
+| `worker.js` | Background worker: menu, queue, Google calls, review window. |
+| `gmail.js` | Gmail page script: expanded messages, selection, signatures, click position. |
+| `copy.js` | Optional copy-capture script for sites you approve. |
+| `parse.js` | Header and signature parsing. |
+| `google.js` | Gmail and People API requests. |
+| `window-position.js` | Review window placement. |
+| `panel.html`, `panel.js`, `panel.css` | Popup and review window. |
+| `build.js` | Builds `dist` and the manifest. |
+| `core.test.js`, `browser.js` | Unit and browser tests. |
+| `docs/` | [Architecture](docs/ARCHITECTURE.md), [troubleshooting](docs/TROUBLESHOOTING.md), [testing](docs/TESTING.md), [research](docs/RESEARCH.md). |
+| [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md) | Project records. |
+
+---
+
+## License
+
+Copyright (C) 2026 Flak (flakd). All rights reserved. Private project; not licensed for redistribution.
+
+Bundled third-party code keeps its own licenses, shipped in `dist/NOTICE.txt`: email-addresses (MIT) and
+libphonenumber-js (MIT, with Apache-2.0 metadata from Google's libphonenumber).
