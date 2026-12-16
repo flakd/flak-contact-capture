@@ -2,7 +2,7 @@
 
 ## Automated checks
 
-Run npm.cmd run check with the browser configured as described in README.md. The 2026-12-15 Windows run used Node 24.22.3 and a locally installed Playwright Chromium build 1223 in an isolated profile.
+Run npm.cmd run check with the browser configured as described in the [README](../README.md#testing). The 2026-12-15 Windows run used Node 24.22.3 and a locally installed Playwright Chromium build 1223 in an isolated profile.
 
 - 35 Node tests exercise quoted and folded lists, groups, all four headers, international phone parsing, casing, ambiguous text, size bounds, malformed addresses, 10,000 repeated records, paging, duplicates, versioned updates, expired tokens and throttling.
 - node --test --experimental-test-coverage measured 100% line and 92.56% branch coverage for parse.js and google.js together. This excludes the browser scripts and UI.
@@ -56,3 +56,7 @@ Run npm.cmd run check with the browser configured as described in README.md. The
 ## Version 0.3.5
 
 Parsing was checked against the exact strings Chromium returns for a Gmail-marked signature (innerText) and a highlighted message (getSelection), with and without a `--` line and message text above the signature. Both now give name, title, department, company, both websites and the postal address, and the sender email fallback is kept. Link addresses behind short link text are passed from Gmail. Unit tests cover these strings, display clamping and stale extension-context messaging. Isolated Chromium tests confirm a repeated right-click capture reuses, focuses and repositions the single review window. Live Gmail and Google account checks remain for the user.
+
+## Version 0.3.6
+
+43 unit tests and isolated Chromium integration passed. A right-click without a selection now reads the end of the clicked message when Gmail has not marked a signature, and keeps it only when the parsed name matches the sender. Tests cover "Name | Company" sender display names, a long message with survey and referral links above the signature, and support or unsubscribe addresses in a mailing footer. The browser test checks that saving several contacts keeps the general Google Contacts link. Verified by the user in live Gmail on the Ivy Exec message: right-click without a selection filled every field. Opening the single saved contact directly still needs a live save to confirm.
