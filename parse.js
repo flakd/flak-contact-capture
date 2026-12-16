@@ -45,7 +45,11 @@ export function participants(headers) {
   }
   return merge([], found);
 }
-export function signature(text, fallbackEmail = "") {
+export function signature(text, fallbackEmail = "", hrefs = []) {
+  const extraLinks = (Array.isArray(hrefs) ? hrefs : [])
+    .filter((x) => typeof x === "string" && /^https?:\/\//i.test(x))
+    .slice(0, 10)
+    .map((x) => x.slice(0, 300));
   if (typeof text !== "string" || text.length > 4096)
     throw Error("Select up to 4096 characters");
   const rawText = text;
@@ -150,21 +154,30 @@ export function signature(text, fallbackEmail = "") {
       })
     );
   };
-  const headerLine = rawText
-    .split(/\r?\n/)[0]
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&nbsp;|&#160;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/\*+/g, "")
-    .replace(/\\+$/, "")
-    .trim();
-  const pipeLine = headerLine.includes("|") ? headerLine : "";
+  // Gmail innerText and selections can place "--" or message text above the
+  // signature, so look for the first "Name | Title | ..." line anywhere.
+  const pipeLine =
+    rawText
+      .split(/\r?\n/)
+      .map((line) =>
+        line
+          .replace(/<[^>]*>/g, " ")
+          .replace(/&nbsp;|&#160;/gi, " ")
+          .replace(/&amp;/gi, "&")
+          .replace(/\*+/g, "")
+          .replace(/\\+$/, "")
+          .trim(),
+      )
+      .find((line) => {
+        const parts = line.split("|").map((x) => x.trim());
+        return (
+          parts.length >= 2 &&
+          !/(?:https?:|www\.)|@/i.test(parts[0]) &&
+          looksLikeName(parts[0])
+        );
+      }) || "";
   const pipeParts = pipeLine
-    ? pipeLine
-        .replace(/^\*/, "")
-        .replace(/\*$/, "")
-        .split("|")
-        .map((x) => x.replace(/\*+/g, "").trim())
+    ? pipeLine.split("|").map((x) => x.replace(/\*+/g, "").trim())
     : [];
   const candidateNameIndex = lines.findIndex(
     (line) =>
@@ -210,9 +223,23 @@ export function signature(text, fallbackEmail = "") {
           : lines.find((line) => commonTitle(line) && line.length < 120) || "";
   const department = pipeParts.length >= 4 ? pipeParts[2] : "";
   const company = pipeParts.length >= 4 ? pipeParts[3].replace(/\*$/, "") : "";
-  const urls = links
-    .filter((x) => x.type === "url")
-    .map((x) => x.value.replace(/&amp;/gi, "&"));
+  // Plain-text URLs matter because Gmail innerText and selections drop markup.
+  const plainUrls = (
+    normalizeSignature(signatureLinks)
+      .replace(pattern, " ")
+      .match(/https?:\/\/[^\s<>"|]{1,300}/gi) || []
+  )
+    .map((x) => x.replace(/[.,;)]+$/, ""))
+    .filter((x) => !/google\.[^/]+\/maps\//i.test(x));
+  const urls = [
+    ...new Set([
+      ...links
+        .filter((x) => x.type === "url")
+        .map((x) => x.value.replace(/&amp;/gi, "&")),
+      ...plainUrls,
+      ...extraLinks.filter((x) => !/google\.[^/]+\/maps\//i.test(x)),
+    ]),
+  ];
   const website =
     urls[0] ||
     text
