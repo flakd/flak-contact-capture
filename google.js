@@ -78,7 +78,17 @@ function numbers(row) {
     .map(([type, value]) => ({ type, value }));
 }
 export function person(row) {
-  const { email, firstName, lastName, address, url, company, title } = row;
+  const {
+    email,
+    firstName,
+    lastName,
+    address,
+    url,
+    website2,
+    company,
+    title,
+    department,
+  } = row;
   const phones = numbers(row);
   if (
     (email && !valid(email)) ||
@@ -87,6 +97,8 @@ export function person(row) {
   )
     throw Error("Check email or international phone");
   if (url && !/^https?:\/\/[^\s]+$/i.test(url)) throw Error("Check website");
+  if (website2 && !/^https?:\/\/[^\s]+$/i.test(website2))
+    throw Error("Check second website");
   return {
     emailAddresses: email ? [{ value: email }] : undefined,
     names:
@@ -102,8 +114,19 @@ export function person(row) {
       ? [{ formattedValue: address, type: "work" }]
       : undefined,
     phoneNumbers: phones.length ? phones : undefined,
-    urls: url ? [{ value: url }] : undefined,
-    organizations: company || title ? [{ name: company, title }] : undefined,
+    urls: [url, website2].filter(Boolean).length
+      ? [url, website2].filter(Boolean).map((value) => ({ value }))
+      : undefined,
+    organizations:
+      company || title || department
+        ? [
+            {
+              name: company || undefined,
+              title: title || undefined,
+              department: department || undefined,
+            },
+          ]
+        : undefined,
   };
 }
 export async function create(token, row, keys) {
@@ -178,9 +201,38 @@ export async function updateMissing(token, row, current) {
     throw Error("Contact email changed. No update was made.");
   const candidate = person(row),
     patch = {};
-  for (const field of ["names", "addresses", "urls", "organizations"])
+  for (const field of ["names", "addresses"])
     if (candidate[field] && !current[field]?.length)
       patch[field] = candidate[field];
+  const existingUrls = current.urls || [];
+  const additionalUrls = (candidate.urls || []).filter(
+    (url) => !existingUrls.some((existing) => existing.value === url.value),
+  );
+  if (additionalUrls.length)
+    patch.urls = [
+      ...existingUrls.map(({ value, type, formattedType }) => ({
+        value,
+        type,
+        formattedType,
+      })),
+      ...additionalUrls,
+    ];
+  const incomingOrganization = candidate.organizations?.[0];
+  if (incomingOrganization) {
+    const existingOrganizations = current.organizations || [];
+    if (!existingOrganizations.length)
+      patch.organizations = candidate.organizations;
+    else {
+      const [first, ...rest] = existingOrganizations;
+      const fill = Object.fromEntries(
+        Object.entries(incomingOrganization).filter(
+          ([key, value]) => value && !first[key],
+        ),
+      );
+      if (Object.keys(fill).length)
+        patch.organizations = [{ ...first, ...fill }, ...rest];
+    }
+  }
   const existing = current.phoneNumbers || [],
     incoming = candidate.phoneNumbers || [];
   if (incoming.length) {
