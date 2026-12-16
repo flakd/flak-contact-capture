@@ -1,6 +1,27 @@
 // Gmail is a single-page app. Inspect only expanded message containers.
 let previous = new Set(),
   timer;
+function sendMessage(message) {
+  try {
+    if (!chrome?.runtime?.id) return;
+    chrome.runtime.sendMessage(message).catch(() => {});
+  } catch {
+    // Gmail can retain this content script briefly after an extension reload.
+  }
+}
+// Link text such as "LinkedIn" hides the address, so send the real hrefs too.
+function selectedLinks(root = document) {
+  const selection = window.getSelection();
+  return [...(root.querySelectorAll?.("a[href]") || [])]
+    .filter(
+      (a) =>
+        root !== document ||
+        (selection?.rangeCount && selection.containsNode(a, true)),
+    )
+    .map((a) => a.href)
+    .filter((href) => /^https?:/i.test(href))
+    .slice(0, 10);
+}
 function expandedIds() {
   const current = new Set();
   for (const el of document.querySelectorAll("[data-legacy-message-id]")) {
@@ -18,8 +39,7 @@ function scan() {
   timer = null;
   const current = expandedIds();
   for (const id of current) {
-    if (!previous.has(id))
-      chrome.runtime.sendMessage({ type: "gmail", id }).catch(() => {});
+    if (!previous.has(id)) sendMessage({ type: "gmail", id });
   }
   previous = current;
 }
@@ -58,13 +78,12 @@ document.addEventListener("mouseup", (event) => {
     "[data-legacy-message-id]",
   );
   if (!container || !container.contains(selection.focusNode)) return;
-  chrome.runtime
-    .sendMessage({
-      type: "highlight",
-      text,
-      id: container.dataset.legacyMessageId,
-    })
-    .catch(() => {});
+  sendMessage({
+    type: "highlight",
+    text,
+    links: selectedLinks(),
+    id: container.dataset.legacyMessageId,
+  });
 });
 
 // Keep only the target ID. Read the selection after the explicit menu command.
@@ -72,9 +91,21 @@ let clickedId;
 document.addEventListener(
   "contextmenu",
   (event) => {
-    if (event.isTrusted)
+    if (event.isTrusted) {
       clickedId = event.target.closest?.("[data-legacy-message-id]")?.dataset
         .legacyMessageId;
+      sendMessage({
+        type: "capturePosition",
+        x: event.screenX,
+        y: event.screenY,
+        screen: {
+          left: screen.availLeft,
+          top: screen.availTop,
+          width: screen.availWidth,
+          height: screen.availHeight,
+        },
+      });
+    }
   },
   true,
 );
@@ -99,9 +130,12 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
       !el.closest("blockquote,.gmail_quote,.gmail_extra"),
   );
   const marked = signatures.length === 1 ? signatures[0].innerText : "";
+  const text = window.getSelection()?.toString().slice(0, 4097);
   reply({
     ids: selected,
     marked: marked.length <= 4096 ? marked : "",
-    text: window.getSelection()?.toString().slice(0, 4097),
+    markedLinks: signatures.length === 1 ? selectedLinks(signatures[0]) : [],
+    text,
+    links: text ? selectedLinks() : [],
   });
 });
