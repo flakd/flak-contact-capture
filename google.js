@@ -137,12 +137,99 @@ function remember(keys, key, resource) {
   keys.set(key, keys.has(key) && keys.get(key) !== resource ? null : resource);
 }
 
-// Only explicit review can fill empty fields. A fresh source etag protects concurrent changes.
+// Find one exact email match and add only absent fields without replacing saved data.
+export async function findContactByEmail(token, email) {
+  if (!valid(email)) throw Error("Check email before looking up a contact.");
+  let pageToken = "";
+  const matches = [];
+  do {
+    const query = new URLSearchParams({
+      query: email,
+      readMask:
+        "metadata,emailAddresses,names,addresses,phoneNumbers,urls,organizations",
+      pageSize: "30",
+    });
+    if (pageToken) query.set("pageToken", pageToken);
+    const data = await request(
+      token,
+      "https://people.googleapis.com/v1/people:searchContacts?" + query,
+    );
+    for (const item of data.results || [])
+      if (
+        item.person?.emailAddresses?.some(
+          (e) => e.value?.trim().toLowerCase() === email.trim().toLowerCase(),
+        )
+      )
+        matches.push(item.person);
+    pageToken = data.nextPageToken || "";
+  } while (pageToken && matches.length < 2);
+  if (matches.length > 1)
+    throw Error("Multiple contacts match this email. No update was made.");
+  return matches[0] || null;
+}
+export async function updateMissing(token, row, current) {
+  if (!current?.resourceName || !/^people\/[\w-]+$/.test(current.resourceName))
+    throw Error("Contact lookup did not return a personal contact.");
+  if (
+    !current.emailAddresses?.some(
+      (e) => e.value?.trim().toLowerCase() === row.email.trim().toLowerCase(),
+    )
+  )
+    throw Error("Contact email changed. No update was made.");
+  const candidate = person(row),
+    patch = {};
+  for (const field of ["names", "addresses", "urls", "organizations"])
+    if (candidate[field] && !current[field]?.length)
+      patch[field] = candidate[field];
+  const existing = current.phoneNumbers || [],
+    incoming = candidate.phoneNumbers || [];
+  if (incoming.length) {
+    const extra = incoming.filter(
+      (n) => !existing.some((p) => (p.canonicalForm || p.value) === n.value),
+    );
+    if (extra.length) {
+      if (
+        existing.some(
+          (p) =>
+            p.metadata?.source?.type && p.metadata.source.type !== "CONTACT",
+        )
+      )
+        throw Error(
+          "Contact has managed phone values. No phone update was made.",
+        );
+      patch.phoneNumbers = [
+        ...existing.map(({ value, type }) => ({ value, type })),
+        ...extra,
+      ];
+    }
+  }
+  const fields = Object.keys(patch);
+  if (!fields.length) return false;
+  const source = current.metadata?.sources?.find((x) => x.type === "CONTACT");
+  if (!source?.etag)
+    throw Error("Missing contact version. No update was made.");
+  patch.metadata = { sources: [source] };
+  const result = await request(
+    token,
+    "https://people.googleapis.com/v1/" +
+      current.resourceName +
+      ":updateContact?updatePersonFields=" +
+      fields.join(","),
+    patch,
+    "PATCH",
+  );
+  if (result.resourceName !== current.resourceName)
+    throw Error(
+      "Google did not confirm the contact update. Check Google Contacts before retrying.",
+    );
+  return true;
+}
 export async function fillMissing(token, row, keys) {
   const resource = keys.get(row.email);
-  if (!resource || !/^people\/[\w-]+$/.test(resource)) return false;
-  const path = "https://people.googleapis.com/v1/" + resource;
+  if (!resource) return false;
   const fields = [
+    "metadata",
+    "emailAddresses",
     "names",
     "addresses",
     "phoneNumbers",
@@ -151,47 +238,11 @@ export async function fillMissing(token, row, keys) {
   ];
   const current = await request(
     token,
-    path + "?personFields=metadata,emailAddresses," + fields.join(","),
+    "https://people.googleapis.com/v1/" +
+      resource +
+      "?personFields=" +
+      fields.join(","),
   );
-  if (
-    !current.emailAddresses?.some((x) => x.value?.toLowerCase() === row.email)
-  )
-    throw Error("Contact changed. Review again.");
-  const candidate = person(row);
-  const missing = fields.filter(
-    (key) => candidate[key] && !current[key]?.length,
-  );
-  // People replaces the full phone array. Retain the contact's existing values
-  // when adding a previously absent type, and never copy directory/profile data.
-  const existing = current.phoneNumbers || [];
-  if (existing.length && candidate.phoneNumbers) {
-    const extra = candidate.phoneNumbers.filter(
-      (n) =>
-        !existing.some(
-          (p) => p.type === n.type || (p.canonicalForm || p.value) === n.value,
-        ),
-    );
-    if (
-      extra.length &&
-      existing.every((p) => p.metadata?.source?.type === "CONTACT")
-    ) {
-      candidate.phoneNumbers = [
-        ...existing.map(({ value, type }) => ({ value, type })),
-        ...extra,
-      ];
-      missing.push("phoneNumbers");
-    }
-  }
-  if (!missing.length) return false;
-  const source = current.metadata?.sources?.find((x) => x.type === "CONTACT");
-  if (!source?.etag) throw Error("Missing contact version");
-  const patch = { metadata: { sources: [source] } };
-  for (const key of missing) patch[key] = candidate[key];
-  await request(
-    token,
-    path + ":updateContact?updatePersonFields=" + missing.join(","),
-    patch,
-    "PATCH",
-  );
-  return true;
+  current.resourceName ||= resource;
+  return updateMissing(token, row, current);
 }
