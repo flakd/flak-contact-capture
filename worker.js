@@ -1,5 +1,12 @@
 import { signature, merge, contactKey } from "./parse.js";
-import { index, create, message, fillMissing } from "./google.js";
+import {
+  index,
+  create,
+  message,
+  fillMissing,
+  findContactByEmail,
+  updateMissing,
+} from "./google.js";
 const store = chrome.storage.session;
 const popup = chrome.runtime.getURL("panel.html");
 chrome.runtime.onInstalled.addListener(() =>
@@ -237,26 +244,30 @@ async function handle(m, sender) {
         skipped = 0,
         updated = 0;
       for (const row of targets) {
-        if (await create(token, row, cache.keys)) saved++;
-        else if (
-          m.type === "save" &&
-          m.fill &&
-          row.email &&
-          (await fillMissing(token, row, cache.keys))
-        )
-          updated++;
-        else skipped++;
-        state.rows = state.rows.filter((x) =>
-          row.email ? x.email !== row.email : x !== row,
-        );
+        let outcome = "skipped";
+        if (await create(token, row, cache.keys)) {
+          saved++;
+          outcome = "created";
+        } else if (m.type === "save" && row.email) {
+          const contact = await findContactByEmail(token, row.email);
+          if (contact) {
+            if (await updateMissing(token, row, contact)) {
+              updated++;
+              outcome = "updated";
+            } else skipped++;
+          } else skipped++;
+        } else skipped++;
+        if (outcome === "created" || outcome === "updated")
+          state.rows = state.rows.filter(
+            (x) => contactKey(x) !== contactKey(row),
+          );
         state.status =
           "Created " +
           saved +
           " · Updated " +
           updated +
-          " · Skipped " +
+          " · Already present " +
           skipped +
-          (skipped ? " (already in contacts)" : "") +
           " / " +
           state.email;
         await persist(state);
