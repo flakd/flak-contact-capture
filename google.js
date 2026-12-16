@@ -55,7 +55,7 @@ export async function index(token) {
     const data = await request(
       token,
       people +
-        "/me/connections?sources=READ_SOURCE_TYPE_CONTACT&personFields=emailAddresses,phoneNumbers&pageSize=1000&pageToken=" +
+        "/me/connections?personFields=emailAddresses,phoneNumbers&pageSize=1000&pageToken=" +
         encodeURIComponent(page),
     );
     for (const row of data.connections || []) {
@@ -115,7 +115,7 @@ export async function create(token, row, keys) {
   const result = await request(
     token,
     people +
-      ":createContact?personFields=metadata,emailAddresses,phoneNumbers&sources=READ_SOURCE_TYPE_CONTACT",
+      ":createContact?personFields=metadata,emailAddresses,names,addresses,phoneNumbers,urls,organizations&sources=READ_SOURCE_TYPE_CONTACT",
     person(row),
   );
   // A successful HTTP status alone does not identify a saved contact.
