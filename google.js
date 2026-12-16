@@ -15,8 +15,22 @@ export async function request(token, url, body, method = "POST") {
   if (!res.ok) {
     if (res.status === 401)
       await chrome.identity.removeCachedAuthToken({ token });
+    const operation = url.includes(":createContact")
+      ? "Create contact"
+      : url.includes(":updateContact")
+        ? "Update contact"
+        : url.includes("gmail.googleapis.com")
+          ? "Read Gmail"
+          : "Read contacts";
+    const reason =
+      {
+        400: "Check the submitted fields.",
+        401: "Reconnect Google.",
+        403: "Check Contacts and Gmail permissions.",
+        429: "Quota reached. Try later.",
+      }[res.status] || "Check your connection and Google account.";
     throw Error(
-      "Google HTTP " + res.status + ". Check account, consent and quotas.",
+      operation + " failed (Google HTTP " + res.status + "). " + reason,
     );
   }
   return res.json();
@@ -41,7 +55,7 @@ export async function index(token) {
     const data = await request(
       token,
       people +
-        "/me/connections?personFields=emailAddresses,phoneNumbers&pageSize=1000&pageToken=" +
+        "/me/connections?sources=READ_SOURCE_TYPE_CONTACT&personFields=emailAddresses,phoneNumbers&pageSize=1000&pageToken=" +
         encodeURIComponent(page),
     );
     for (const row of data.connections || []) {
@@ -98,7 +112,22 @@ export async function create(token, row, keys) {
     (!row.email && numbers(row).some((n) => keys.has(n.value)))
   )
     return false;
-  const result = await request(token, people + ":createContact", person(row));
+  const result = await request(
+    token,
+    people +
+      ":createContact?personFields=metadata,emailAddresses,phoneNumbers&sources=READ_SOURCE_TYPE_CONTACT",
+    person(row),
+  );
+  // A successful HTTP status alone does not identify a saved contact.
+  const matches = row.email
+    ? result.emailAddresses?.some((e) => e.value?.toLowerCase() === row.email)
+    : result.phoneNumbers?.some((p) =>
+        numbers(row).some((n) => n.value === (p.canonicalForm || p.value)),
+      );
+  if (!/^people\/[\w-]+$/.test(result.resourceName) || !matches)
+    throw Error(
+      "Google did not confirm the new contact. Check Google Contacts before retrying.",
+    );
   if (row.email) remember(keys, row.email, result.resourceName);
   for (const n of numbers(row)) remember(keys, n.value, result.resourceName);
   return true;
