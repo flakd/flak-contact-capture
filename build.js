@@ -34,7 +34,7 @@ const manifest = {
   manifest_version: 3,
   key,
   name: "Flak Contact Capture",
-  version: "0.3.7",
+  version: "0.3.8",
   minimum_chrome_version: "116",
   description:
     "Collect Gmail participants and selected contact details for Google Contacts.",
