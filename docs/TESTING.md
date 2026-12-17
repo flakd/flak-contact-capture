@@ -57,6 +57,13 @@ Run npm.cmd run check with the browser configured as described in the [README](.
 
 Parsing was checked against the exact strings Chromium returns for a Gmail-marked signature (innerText) and a highlighted message (getSelection), with and without a `--` line and message text above the signature. Both now give name, title, department, company, both websites and the postal address, and the sender email fallback is kept. Link addresses behind short link text are passed from Gmail. Unit tests cover these strings, display clamping and stale extension-context messaging. Isolated Chromium tests confirm a repeated right-click capture reuses, focuses and repositions the single review window. Live Gmail and Google account checks remain for the user.
 
+## Version 0.3.8
+
+Unit tests cover the duplicate rules: phone-only captures, colleagues behind one company phone, personal versus
+company mailboxes, name-only and street-only matches, mailbox detection, and filling a contact found by phone with a
+new email. A browser test checks that a same-name capture waits as a possible duplicate, links to the contact, and is
+created after **Save as new**. Live Google checks remain for the user.
+
 ## Version 0.3.7
 
 44 unit tests and isolated Chromium integration passed. A new test covers a highlighted address-only selection from a web page: it gives the street and city as the address, the phone as Telephone, and no name or title. Live check on the original web page remains for the user.
