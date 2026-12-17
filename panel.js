@@ -64,6 +64,7 @@ function card(row) {
     field.append(input);
     box.append(field);
   }
+  if (row.duplicate) box.append(duplicateChoice(row.duplicate));
   const remove = document.createElement("button");
   remove.type = "button";
   remove.textContent = "Exclude";
@@ -71,18 +72,56 @@ function card(row) {
   box.append(remove);
   return box;
 }
+// A name or street match, or several phone/email matches: the user decides.
+function duplicateChoice(match) {
+  const note = document.createElement("div");
+  note.className = "duplicate";
+  const text = document.createElement("p");
+  text.append(
+    match.kind === "several"
+      ? match.count + " contacts share this " + match.reason + ", e.g. "
+      : "Possible duplicate (same " + match.reason + "): ",
+  );
+  const link = document.createElement("a");
+  link.target = "_blank";
+  link.rel = "noopener";
+  link.textContent = match.label || "saved contact";
+  if (/^people\/[\w-]+$/.test(match.resourceName || ""))
+    link.href =
+      "https://contacts.google.com/person/" + match.resourceName.slice(7);
+  text.append(link);
+  note.append(text);
+  for (const [value, label] of [
+    ["", "Skip for now"],
+    ["new", "Save as new"],
+    ["merge:" + match.resourceName, "Add to this contact"],
+  ]) {
+    const option = document.createElement("label");
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.dataset.choice = value;
+    radio.checked = !value;
+    option.append(radio, " " + label);
+    note.append(option);
+  }
+  const group = "choice-" + Math.random().toString(36).slice(2);
+  for (const radio of note.querySelectorAll("input")) radio.name = group;
+  return note;
+}
 for (const type of ["connect", "pause", "clear"])
   el(type).onclick = () => run(type, { revision });
 el("auto").onchange = () => run("auto", { enabled: el("auto").checked });
 el("parse").onclick = () => run("selection", { text: el("clip").value });
 el("save").onclick = async () => {
   const rows = Array.from(document.querySelectorAll("fieldset"), (box) => {
-    const fields = Array.from(box.querySelectorAll("input"), (x) => [
-      x.name,
-      x.value.trim(),
-    ]);
+    const fields = Array.from(
+      box.querySelectorAll("input:not([type=radio])"),
+      (x) => [x.name, x.value.trim()],
+    );
     const row = Object.fromEntries(fields);
     row.email = row.email.toLowerCase();
+    const picked = box.querySelector("input[type=radio]:checked");
+    if (picked) row.choice = picked.dataset.choice || "skip";
     return row;
   });
   if (!rows.length) {
