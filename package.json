@@ -6,7 +6,8 @@
     "test": "node --test",
     "build": "node build.js",
     "browser": "node browser.js",
-    "check": "prettier --check *.js panel.html panel.css && node --test && node build.js && node browser.js"
+    "check": "prettier --check *.js panel.html panel.css && node --test && node build.js && node browser.js",
+    "docs": "node tools/build-docs.mjs"
   },
   "type": "module",
   "private": true,
@@ -16,6 +17,7 @@
   },
   "devDependencies": {
     "esbuild": "0.28.2",
+    "marked": "^18.4.2",
     "playwright": "1.66.0",
     "prettier": "3.10.3"
   }
