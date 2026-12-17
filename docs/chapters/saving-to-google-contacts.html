@@ -33,16 +33,54 @@
 </aside><main>
 <h2>Saving to Google Contacts</h2>
 <ul>
-<li>Click <strong>Save to Google Contacts</strong>. The account shown at the top of the window is the one written to.</li>
-<li>For each row, an exact email match is looked up first:<ul>
-<li><strong>No match:</strong> a new contact is created and Google&#39;s reply is checked before it counts as saved.</li>
-<li><strong>One match:</strong> only empty fields are filled. Extra phone numbers and websites are added; nothing is replaced.</li>
-<li><strong>Several matches:</strong> the contact is left alone and reported.</li>
-</ul>
+<li><p>Click <strong>Save to Google Contacts</strong>. The account shown at the top of the window is the one written to.</p>
 </li>
-<li>The result appears above the button: Created, Updated and Already present, with the account.</li>
-<li><strong>Open saved contact:</strong> when exactly one contact was created or updated, the link at the top opens that contact.
-Otherwise it opens Google Contacts.</li>
+<li><p>Each row is checked against <strong>all</strong> your saved contacts by phone, email, name and street address:</p>
+<table>
+<thead>
+<tr>
+<th>Match</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Personal email</strong> matches one contact</td>
+<td>Same person: only empty fields are filled.</td>
+</tr>
+<tr>
+<td><strong>Phone</strong> matches one contact, with no different name or personal email</td>
+<td>Same person: only empty fields are filled, and a new email is added.</td>
+</tr>
+<tr>
+<td><strong>Company mailbox</strong> (info@, sales@, support@, no-reply@ and similar) with the <strong>same name</strong></td>
+<td>Same person.</td>
+</tr>
+<tr>
+<td>Same phone or company mailbox but a <strong>different name or personal email</strong></td>
+<td>A colleague: a new contact is created.</td>
+</tr>
+<tr>
+<td>Only the <strong>name</strong> or <strong>street address</strong> matches, or several contacts match</td>
+<td>Nothing is saved yet. The row shows <strong>Possible duplicate</strong> with a link to that contact; pick <strong>Save as new</strong> or <strong>Add to this contact</strong> and save again.</td>
+</tr>
+<tr>
+<td>Nothing matches</td>
+<td>A new contact is created and Google&#39;s reply is checked before it counts as saved.</td>
+</tr>
+</tbody></table>
+</li>
+<li><p>Nothing already saved is ever replaced: extra phone numbers, emails and websites are added beside the old ones.</p>
+</li>
+<li><p>Phone numbers match whatever their format; names ignore case and accents; addresses compare the street number and
+name, so &quot;Drive&quot; and &quot;Dr&quot; are the same.</p>
+</li>
+<li><p><strong>Auto-save</strong> only creates new contacts; it never edits or merges.</p>
+</li>
+<li><p>The result appears above the button: Created, Updated and Already present, with the account.</p>
+</li>
+<li><p><strong>Open saved contact:</strong> when exactly one contact was created or updated, the link at the top opens that contact.
+Otherwise it opens Google Contacts.</p>
+</li>
 </ul>
 <hr>
 

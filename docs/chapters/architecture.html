@@ -62,6 +62,11 @@
 <td>Parses address headers and signature text.</td>
 </tr>
 <tr>
+<td><a href="https://github.com/flakd/flak-contact-capture/blob/main/dedupe.js">dedupe.js</a></td>
+<td>Worker and popup</td>
+<td>Matches captures to saved contacts by phone, email, name and street address.</td>
+</tr>
+<tr>
 <td><a href="https://github.com/flakd/flak-contact-capture/blob/main/google.js">google.js</a></td>
 <td>Worker</td>
 <td>Gmail metadata, People API search, create and update.</td>
@@ -104,9 +109,18 @@ it. Map and unsubscribe links are dropped.</li>
 <li>Without a pipe line, the name is the first name-like line; the title is the line below or above it.</li>
 </ol>
 <h2>Saving</h2>
-<p>For each reviewed row: look up the email in a 60-second contact index. No match creates a contact and checks
-Google&#39;s reply. One match fetches the contact with its version and patches only empty fields. Several matches are
-skipped. When exactly one contact was created or updated, the review window links straight to it.</p>
+<p>Before a batch, the worker loads every saved contact&#39;s emails, phones, name and addresses into a 60-second index
+(<a href="https://github.com/flakd/flak-contact-capture/blob/main/dedupe.js">dedupe.js</a>). For each reviewed row, <code>findMatch</code> returns:</p>
+<ul>
+<li><strong>same:</strong> one contact with the same personal email, or the same phone or company mailbox with no conflicting name
+or personal email. The contact is fetched with its version and only empty fields are patched.</li>
+<li><strong>several / possible:</strong> several strong matches, or only the name or street address matches. The row stays in review
+with the match attached; the user picks <strong>Save as new</strong> (create without the check) or <strong>Add to this contact</strong>.</li>
+<li><strong>none:</strong> a new contact is created and Google&#39;s reply is checked.</li>
+</ul>
+<p>Company mailboxes (info@, sales@, support@, no-reply@ and about 150 others) are treated like shared phones: a
+different name means a different person. New and updated contacts are added to the index, so one batch cannot create
+the same person twice. When exactly one contact was created or updated, the review window links straight to it.</p>
 
 <footer><a href="../chapters/cla.html">← Contributor License Agreement</a><a href="../chapters/troubleshooting-guide.html">Troubleshooting guide →</a></footer></main><script>
 const menu=document.getElementById('menu');menu.onclick=()=>menu.setAttribute('aria-expanded',document.querySelector('aside').classList.toggle('open'));

@@ -54,7 +54,11 @@ available, so it opens on the Chrome window&#39;s screen. On Gmail, refresh the 
 <h2>Saving</h2>
 <p><strong>&quot;Account changed. Connect again.&quot;</strong> - Chrome is signed in to a different Google account than before. Use a
 separate Chrome profile per account.</p>
-<p><strong>Already present</strong> - a contact with that email exists and had no empty fields to fill.</p>
+<p><strong>Already present</strong> - a matching contact exists and had no empty fields to fill.</p>
+<p><strong>Possible duplicate</strong> - only the name or street address matched, or several contacts matched. Open the linked
+contact, then pick <strong>Save as new</strong> or <strong>Add to this contact</strong> and save again. <strong>Skip for now</strong> leaves it in review.</p>
+<p><strong>Can&#39;t find a saved contact that has no name or email</strong> - search Google Contacts for the phone number (digits
+only, for example <code>5165362800</code>). Contacts with no name are listed under their phone number.</p>
 <p><strong>&quot;Google did not confirm...&quot;</strong> - check Google Contacts before retrying, to avoid a duplicate.</p>
 <p><strong>Google HTTP 403 or 404</strong> - check the OAuth client, test users and enabled APIs in Google Cloud, and that Gmail is
 signed in to the same account as Chrome.</p>
