@@ -1,3 +1,4 @@
+import { entry } from "./dedupe.js";
 import { participants, valid } from "./parse.js";
 const people = "https://people.googleapis.com/v1/people";
 export async function request(token, url, body, method = "POST") {
@@ -50,15 +51,17 @@ export async function message(token, id) {
 // Enumerate once per short session window. Prefix search can miss existing contacts.
 export async function index(token) {
   const keys = new Map();
+  keys.contacts = [];
   let page = "";
   do {
     const data = await request(
       token,
       people +
-        "/me/connections?personFields=emailAddresses,phoneNumbers&pageSize=1000&pageToken=" +
+        "/me/connections?personFields=emailAddresses,phoneNumbers,names,addresses&pageSize=1000&pageToken=" +
         encodeURIComponent(page),
     );
     for (const row of data.connections || []) {
+      keys.contacts.push(entry(row));
       for (const e of row.emailAddresses || [])
         if (e.value) remember(keys, e.value.toLowerCase(), row.resourceName);
       for (const p of row.phoneNumbers || [])
@@ -129,10 +132,12 @@ export function person(row) {
         : undefined,
   };
 }
-export async function create(token, row, keys) {
+// force: the user chose "Save as new" after seeing a possible duplicate.
+export async function create(token, row, keys, force = false) {
   if (
-    keys.has(row.email) ||
-    (!row.email && numbers(row).some((n) => keys.has(n.value)))
+    !force &&
+    (keys.has(row.email) ||
+      (!row.email && numbers(row).some((n) => keys.has(n.value))))
   )
     return false;
   const result = await request(
@@ -153,6 +158,7 @@ export async function create(token, row, keys) {
     );
   if (row.email) remember(keys, row.email, result.resourceName);
   for (const n of numbers(row)) remember(keys, n.value, result.resourceName);
+  keys.contacts?.push({ ...entry(result), resourceName: result.resourceName });
   return true;
 }
 
@@ -190,17 +196,25 @@ export async function findContactByEmail(token, email) {
     throw Error("Multiple contacts match this email. No update was made.");
   return matches[0] || null;
 }
-export async function updateMissing(token, row, current) {
+export async function updateMissing(token, row, current, byEmail = true) {
   if (!current?.resourceName || !/^people\/[\w-]+$/.test(current.resourceName))
     throw Error("Contact lookup did not return a personal contact.");
-  if (
-    !current.emailAddresses?.some(
-      (e) => e.value?.trim().toLowerCase() === row.email.trim().toLowerCase(),
-    )
-  )
+  // byEmail: the contact was found by this email, so it must still carry it.
+  const has = (current.emailAddresses || []).some(
+    (e) => e.value?.trim().toLowerCase() === (row.email || "").toLowerCase(),
+  );
+  if (byEmail && !has)
     throw Error("Contact email changed. No update was made.");
   const candidate = person(row),
     patch = {};
+  if (row.email && !has)
+    patch.emailAddresses = [
+      ...(current.emailAddresses || []).map(({ value, type }) => ({
+        value,
+        type,
+      })),
+      { value: row.email },
+    ];
   for (const field of ["names", "addresses"])
     if (candidate[field] && !current[field]?.length)
       patch[field] = candidate[field];
@@ -279,6 +293,11 @@ export async function updateMissing(token, row, current) {
 export async function fillMissing(token, row, keys) {
   const resource = keys.get(row.email);
   if (!resource) return false;
+  return updateContact(token, row, resource);
+}
+// Fill empty fields of a contact chosen by resource name (phone match or the user's choice).
+export async function updateContact(token, row, resource, byEmail = true) {
+  if (!/^people\/[\w-]+$/.test(resource)) throw Error("Invalid contact.");
   const fields = [
     "metadata",
     "emailAddresses",
@@ -296,5 +315,5 @@ export async function fillMissing(token, row, keys) {
       fields.join(","),
   );
   current.resourceName ||= resource;
-  return updateMissing(token, row, current);
+  return updateMissing(token, row, current, byEmail);
 }
