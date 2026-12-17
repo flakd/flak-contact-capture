@@ -17,7 +17,7 @@ This is a private project maintained by Flak (flakd). Changes follow the rules b
    npm.cmd audit
    npm.cmd audit signatures
    ```
-5. Update [CHANGELOG.md](CHANGELOG.md), the README and [docs/TESTING.md](docs/TESTING.md) when behavior changes.
+5. Update [CHANGELOG.md](CHANGELOG.md), the README and [docs/TESTING.md](docs/TESTING.md) when behavior changes, then run `npm run docs` to rebuild the HTML guide.
 6. Bump the version in `package.json`, `package-lock.json` and `build.js` together, and tag the release `v<version>`.
 
 ## Rules
