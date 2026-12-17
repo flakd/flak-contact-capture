@@ -670,3 +670,131 @@ test("address-only selection is not read as a name or title", () => {
   assert.equal(c.address, "45 Crossways Park Drive, Woodbury, NY");
   assert.equal(c.phone, "+15165362800");
 });
+
+test("duplicate check covers phone, email, name and street address", async () => {
+  const { findMatch, entry, isGeneric, streetKey } =
+    await import("./dedupe.js");
+  const saved = [
+    entry({
+      resourceName: "people/c1",
+      phoneNumbers: [{ canonicalForm: "+15165362800" }],
+      addresses: [{ formattedValue: "45 Crossways Park Dr, Woodbury, NY" }],
+    }),
+    entry({
+      resourceName: "people/c2",
+      names: [{ givenName: "Ann", familyName: "Lee" }],
+      emailAddresses: [{ value: "ann@acme.example" }],
+      phoneNumbers: [{ canonicalForm: "+12125550100" }],
+    }),
+    entry({
+      resourceName: "people/c3",
+      names: [{ givenName: "Bob", familyName: "Ray" }],
+      emailAddresses: [{ value: "info@acme.example" }],
+    }),
+  ];
+  const kind = (row) => {
+    const m = findMatch(row, saved);
+    return m.kind + ":" + (m.resourceName || "");
+  };
+  // Phone only, no email or name: the Woodbury capture is found again.
+  assert.equal(kind({ phone: "+1 (516) 536-2800" }), "same:people/c1");
+  // Same company phone, different personal email: a colleague, so a new contact.
+  assert.equal(
+    kind({ email: "carl@acme.example", phone: "+12125550100" }),
+    "none:",
+  );
+  // Same company phone, different name: new contact.
+  assert.equal(
+    kind({ firstName: "Carl", lastName: "Diaz", phone: "+12125550100" }),
+    "none:",
+  );
+  // Same phone and same name: same person.
+  assert.equal(
+    kind({ firstName: "Ann", lastName: "Lee", phone: "+12125550100" }),
+    "same:people/c2",
+  );
+  // Personal email: same person even without a phone.
+  assert.equal(kind({ email: "ANN@acme.example" }), "same:people/c2");
+  // Shared mailbox with a different name: a new contact.
+  assert.equal(
+    kind({ email: "info@acme.example", firstName: "Dee", lastName: "Fox" }),
+    "none:",
+  );
+  // Shared mailbox with the same name: the same person.
+  assert.equal(
+    kind({ email: "info@acme.example", firstName: "Bob", lastName: "Ray" }),
+    "same:people/c3",
+  );
+  // Name only, or street only: the user decides.
+  assert.equal(
+    kind({ email: "a.lee@other.example", firstName: "Ann", lastName: "Lée" }),
+    "possible:people/c2",
+  );
+  assert.equal(
+    kind({
+      phone: "+15165550000",
+      address: "45 Crossways Park Drive, Woodbury",
+    }),
+    "possible:people/c1",
+  );
+  for (const mailbox of [
+    "info@x.com",
+    "Sales.NY@x.com",
+    "customer-service@x.com",
+    "no-reply@x.com",
+    "donotreply@x.com",
+    "webmaster@x.com",
+    "support+eu@x.com",
+    "frontdesk@x.com",
+  ])
+    assert.ok(isGeneric(mailbox), mailbox);
+  for (const personal of ["ann.lee@x.com", "jsmith@x.com", "roy@x.com"])
+    assert.ok(!isGeneric(personal), personal);
+  assert.equal(streetKey("45 Crossways Park Drive"), "45 crossways park dr");
+  assert.equal(streetKey("Woodbury, NY"), "");
+});
+
+test("review keeps colleagues behind one company phone apart", async () => {
+  const { merge } = await import("./parse.js");
+  const rows = merge(
+    [],
+    [
+      { phone: "+12125550100", firstName: "Ann", lastName: "Lee" },
+      { phone: "+12125550100", firstName: "Carl", lastName: "Diaz" },
+      { email: "info@acme.example", firstName: "Ann", lastName: "Lee" },
+      { email: "info@acme.example", firstName: "Carl", lastName: "Diaz" },
+    ],
+  );
+  assert.equal(rows.length, 4);
+});
+
+test("a phone match fills empty fields and adds the new email", async () => {
+  const { updateContact } = await import("./google.js");
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push([url, init?.method, init?.body && JSON.parse(init.body)]);
+    const body =
+      init?.method !== "GET"
+        ? { resourceName: "people/c1" }
+        : {
+            resourceName: "people/c1",
+            metadata: { sources: [{ type: "CONTACT", etag: "e1" }] },
+            phoneNumbers: [
+              { value: "+15165362800", canonicalForm: "+15165362800" },
+            ],
+          };
+    return new Response(JSON.stringify(body), { status: 200 });
+  };
+  const row = {
+    phone: "+15165362800",
+    email: "front@orlin.example",
+    firstName: "Front",
+    lastName: "Desk",
+  };
+  assert.equal(await updateContact("t", row, "people/c1", false), true);
+  const patch = calls.at(-1)[2];
+  assert.deepEqual(patch.emailAddresses, [{ value: "front@orlin.example" }]);
+  assert.equal(patch.names[0].givenName, "Front");
+  assert.equal(patch.phoneNumbers, undefined);
+  await assert.rejects(updateContact("t", row, "bad"), /Invalid contact/);
+});
