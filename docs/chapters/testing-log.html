@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FCC · Testing log</title><style>
+:root{color-scheme:light;--nav:#12314c;--accent:#006e69;--paper:#f0f5fa;--ink:#142e45}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:grid;grid-template-columns:270px minmax(0,1fr);background:var(--paper);color:var(--ink);font:16px/1.55 "Segoe UI",Arial,sans-serif}a{color:var(--accent)}aside{overflow:auto;background:var(--nav);color:white;padding:18px 12px}aside strong{display:block;padding:4px 10px 14px;font-size:1.1rem}aside small{display:block;padding:14px 10px 4px;color:#9fc0d8;text-transform:uppercase;letter-spacing:.05em;font-size:.75rem}aside a{display:block;padding:7px 10px;border-radius:5px;color:#e8f4fa;text-decoration:none}aside a:hover,aside a[aria-current=page]{background:#ffffff20;color:white}main{overflow:auto;min-width:0;padding:24px clamp(18px,4vw,56px)}main>*{max-width:1100px}h1,h2,h3{line-height:1.2}h1{font-size:2.2rem}table{border-collapse:collapse;width:100%;background:white;margin:1em 0 2em}td,th{padding:.7em .85em;text-align:left;vertical-align:top;border-bottom:1px solid #ccd9e5;overflow-wrap:anywhere}th{background:var(--nav);color:white}code{background:#dde8f1;padding:.1em .3em;border-radius:4px}pre{background:#10243a;color:#e8f4fa;padding:14px;border-radius:8px;overflow:auto}pre code{background:none;padding:0}blockquote{margin:1em 0;padding:.5em 1em;border-left:4px solid var(--accent);background:white}li{margin:.35em 0}#menu{display:none}footer{display:flex;justify-content:space-between;margin:28px 0 8px;padding-top:14px;border-top:1px solid #ccd9e5}@media(max-width:760px){body{display:block;height:auto}#menu{display:block;position:sticky;top:0;z-index:3;border:0;width:100%;text-align:left;background:var(--nav);color:white;padding:12px 16px;font-size:1rem}aside{display:none;position:sticky;top:44px;z-index:2;max-height:60vh}aside.open{display:block}main{padding:20px 16px;overflow-x:auto}}
+</style></head><body><button id="menu" aria-expanded="false">☰ &nbsp; Chapters</button><aside><strong>Flak Contact Capture</strong>
+<a href="../index.html">Overview</a>
+<a href="../chapters/quick-start.html">Quick start</a>
+<a href="../chapters/feature-outline.html">Feature outline</a>
+<a href="../chapters/right-click-capture.html">Right-click capture</a>
+<a href="../chapters/review-window.html">Review window</a>
+<a href="../chapters/what-gets-parsed.html">What gets parsed</a>
+<a href="../chapters/saving-to-google-contacts.html">Saving to Google Contacts</a>
+<a href="../chapters/other-ways-to-capture.html">Other ways to capture</a>
+<a href="../chapters/set-up-google-access.html">Set up Google access</a>
+<a href="../chapters/updating.html">Updating</a>
+<a href="../chapters/requirements.html">Requirements</a>
+<a href="../chapters/safety-and-security.html">Safety and security</a>
+<a href="../chapters/troubleshooting.html">Troubleshooting</a>
+<a href="../chapters/testing.html">Testing</a>
+<a href="../chapters/project-layout.html">Project layout</a>
+<a href="../chapters/license.html">License</a>
+<small>Guides</small>
+<a href="../chapters/changelog.html">Changelog</a>
+<a href="../chapters/security-policy.html">Security policy</a>
+<a href="../chapters/contributing.html">Contributing</a>
+<a href="../chapters/architecture.html">Architecture</a>
+<a href="../chapters/troubleshooting-guide.html">Troubleshooting guide</a>
+<a href="../chapters/testing-log.html" aria-current="page">Testing log</a>
+<a href="../chapters/research-notes.html">Research notes</a>
+<small>Source</small>
+<a href="https://github.com/flakd/flak-contact-capture">GitHub repository</a>
+</aside><main>
+<h1>Verification and security notes</h1>
+<h2>Automated checks</h2>
+<p>Run npm.cmd run check with the browser configured as described in the <a href="testing.html">README</a>. The 2026-12-15 Windows run used Node 24.22.3 and a locally installed Playwright Chromium build 1223 in an isolated profile.</p>
+<ul>
+<li>35 Node tests exercise quoted and folded lists, groups, all four headers, international phone parsing, casing, ambiguous text, size bounds, malformed addresses, 10,000 repeated records, paging, duplicates, versioned updates, expired tokens and throttling.</li>
+<li>node --test --experimental-test-coverage measured 100% line and 92.56% branch coverage for parse.js and google.js together. This excludes the browser scripts and UI.</li>
+<li>browser.js loads a temporary copy, grants the Gmail fixture origin, replaces Google identity and HTTP calls in the test worker, and serves synthetic Gmail HTML. It verifies popup extraction, session retention, clearing, stale edits, four automatic creations, mouse selection, copy and duplicate suppression. The fixture grant bypasses the real Chrome permission dialog.</li>
+<li>npm.cmd audit reported zero known vulnerabilities. npm.cmd audit signatures verified seven registry signatures and five attestations. Neither check certifies the absence of vulnerabilities.</li>
+</ul>
+<h2>Risk review</h2>
+<ul>
+<li>Only the worker uses the OAuth token. Chrome manages token caching. Google Contacts write permission also confers deletion rights. This build has no contact deletion operation. Gmail metadata permission can expose headers beyond those requested. The worker requests four headers only.</li>
+<li>No external analytics, remote scripts, clipboard polling, service backend or embedded credentials. The public OAuth client ID is visible in the built manifest. Review rows live in session storage and the contact index lives in worker memory for up to 60 seconds. Page copies and headers can contain personal data. Do not enable copy on sensitive sites.</li>
+<li>Input is untrusted. The worker checks extension sender, source origin, registered copy script and message ID. Fields render as text. Do not trust signatures or display names as verified identity. Only use auto-save where unsolicited records are acceptable.</li>
+<li>Reads are paginated. Mutations are sequential. A network failure disables auto-save. Check Google before retrying after an ambiguous timeout. Concurrent external edits and delayed synchronization can still cause duplicates. Large batches may hit quota or service worker lifetime limits. The queue is capped at 500 contacts.</li>
+<li>First release limits include common ASCII email addresses, US local phone defaults, a 4,096-character selection and a 32,000-character header. DOM changes can break expansion detection. Highlighting without a phone or email is ignored. Other Contacts and directory profiles are outside the deduplication index.</li>
+</ul>
+<h2>Live acceptance checklist — pending</h2>
+<ol>
+<li>Load the unpacked build into the tester profile. Check the extension ID and consent scopes. Keep auto-save off. Confirm the account shown in the popup.</li>
+<li>Open a controlled Gmail thread. Compare expanded and collapsed messages, sent Bcc and received messages, plus reload and account switching. Confirm no contact changes in review mode.</li>
+<li>Verify context menu, permission grant, copy, permission removal and restart behavior on an ordinary test webpage.</li>
+<li>Only with authorization for live writes, create one disposable contact. Check the result directly in Google Contacts, repeat for duplicates, then test filling an empty field without changing populated fields.</li>
+<li>Check consent revocation, quota recovery and large address books before considering wider use. Keep publishing disabled.</li>
+</ol>
+<h2>Version 0.2.0</h2>
+<p>25 Node tests plus Chromium integration scenarios. The harness registers the production context-menu listener with an extra test-only reference in a temporary build, invokes it with synthetic menu arguments and checks the real extension window. It exercises a fresh session, selection with all requested fields, a Gmail-marked signature without selection, ignored quoted content, unrelated queue entries and explicit save payloads. The actual Chrome menu gesture, Google consent, real mailbox markup and live writes require separate verification. No test hooks ship in dist.</p>
+<h2>Version 0.2.1</h2>
+<p>26 Node tests. The create fixture requires personFields and echoes the contact. Missing or mismatched confirmation fails. The browser test delays a simulated 403, checks visible progress and retained rows, and retries successfully. Actual Google writes are still unverified.</p>
+<h2>Version 0.3.0</h2>
+<p>27 unit tests, isolated Chromium integration and npm audit passed. Tests now assert the createContact field mask requests names, addresses, phone numbers, URLs and organization title. Title extraction is tested against a common-role signature. Live account verification of the save path remains incomplete.</p>
+<h2>Version 0.3.1</h2>
+<p>29 tests passed. Name-adjacent title tests cover keyword-free titles above or below the name.</p>
+<h2>Version 0.3.2</h2>
+<p>31 tests passed. Added the user&#39;s Pooja Kumbhani signature as a regression fixture. Verified UAE +971 number normalization and linked mailto address extraction. Exclusion filters apply only to title inference.</p>
+<h2>Version 0.3.3</h2>
+<p>33 unit tests and isolated Chromium tests passed. Exact email lookup, ambiguous-match rejection, Google contact version checks and adding a new phone while preserving the old phone and populated fields are tested. Live account recapture remains for user verification.</p>
+<h2>Version 0.3.4</h2>
+<p>35 unit tests and isolated Chromium integration cover the Marko Pantic / Ivy Exec signature format, including pipe-separated name, job title, department and company, two linked websites, disclosure-table postal address, and missing-field updates that preserve existing data. The extension now exposes department and a second website in the review form and Google Contacts payload. Live account testing still requires verification in the connected Google account.</p>
+<h2>Version 0.3.5</h2>
+<p>Parsing was checked against the exact strings Chromium returns for a Gmail-marked signature (innerText) and a highlighted message (getSelection), with and without a <code>--</code> line and message text above the signature. Both now give name, title, department, company, both websites and the postal address, and the sender email fallback is kept. Link addresses behind short link text are passed from Gmail. Unit tests cover these strings, display clamping and stale extension-context messaging. Isolated Chromium tests confirm a repeated right-click capture reuses, focuses and repositions the single review window. Live Gmail and Google account checks remain for the user.</p>
+<h2>Version 0.3.7</h2>
+<p>44 unit tests and isolated Chromium integration passed. A new test covers a highlighted address-only selection from a web page: it gives the street and city as the address, the phone as Telephone, and no name or title. Live check on the original web page remains for the user.</p>
+<h2>Version 0.3.6</h2>
+<p>43 unit tests and isolated Chromium integration passed. A right-click without a selection now reads the end of the clicked message when Gmail has not marked a signature, and keeps it only when the parsed name matches the sender. Tests cover &quot;Name | Company&quot; sender display names, a long message with survey and referral links above the signature, and support or unsubscribe addresses in a mailing footer. The browser test checks that saving several contacts keeps the general Google Contacts link. Verified by the user in live Gmail on the Ivy Exec message: right-click without a selection filled every field. Opening the single saved contact directly still needs a live save to confirm.</p>
+
+<footer><a href="../chapters/troubleshooting-guide.html">← Troubleshooting guide</a><a href="../chapters/research-notes.html">Research notes →</a></footer></main><script>
+const menu=document.getElementById('menu');menu.onclick=()=>menu.setAttribute('aria-expanded',document.querySelector('aside').classList.toggle('open'));
+</script></body></html>

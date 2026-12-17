@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FCC · Changelog</title><style>
+:root{color-scheme:light;--nav:#12314c;--accent:#006e69;--paper:#f0f5fa;--ink:#142e45}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:grid;grid-template-columns:270px minmax(0,1fr);background:var(--paper);color:var(--ink);font:16px/1.55 "Segoe UI",Arial,sans-serif}a{color:var(--accent)}aside{overflow:auto;background:var(--nav);color:white;padding:18px 12px}aside strong{display:block;padding:4px 10px 14px;font-size:1.1rem}aside small{display:block;padding:14px 10px 4px;color:#9fc0d8;text-transform:uppercase;letter-spacing:.05em;font-size:.75rem}aside a{display:block;padding:7px 10px;border-radius:5px;color:#e8f4fa;text-decoration:none}aside a:hover,aside a[aria-current=page]{background:#ffffff20;color:white}main{overflow:auto;min-width:0;padding:24px clamp(18px,4vw,56px)}main>*{max-width:1100px}h1,h2,h3{line-height:1.2}h1{font-size:2.2rem}table{border-collapse:collapse;width:100%;background:white;margin:1em 0 2em}td,th{padding:.7em .85em;text-align:left;vertical-align:top;border-bottom:1px solid #ccd9e5;overflow-wrap:anywhere}th{background:var(--nav);color:white}code{background:#dde8f1;padding:.1em .3em;border-radius:4px}pre{background:#10243a;color:#e8f4fa;padding:14px;border-radius:8px;overflow:auto}pre code{background:none;padding:0}blockquote{margin:1em 0;padding:.5em 1em;border-left:4px solid var(--accent);background:white}li{margin:.35em 0}#menu{display:none}footer{display:flex;justify-content:space-between;margin:28px 0 8px;padding-top:14px;border-top:1px solid #ccd9e5}@media(max-width:760px){body{display:block;height:auto}#menu{display:block;position:sticky;top:0;z-index:3;border:0;width:100%;text-align:left;background:var(--nav);color:white;padding:12px 16px;font-size:1rem}aside{display:none;position:sticky;top:44px;z-index:2;max-height:60vh}aside.open{display:block}main{padding:20px 16px;overflow-x:auto}}
+</style></head><body><button id="menu" aria-expanded="false">☰ &nbsp; Chapters</button><aside><strong>Flak Contact Capture</strong>
+<a href="../index.html">Overview</a>
+<a href="../chapters/quick-start.html">Quick start</a>
+<a href="../chapters/feature-outline.html">Feature outline</a>
+<a href="../chapters/right-click-capture.html">Right-click capture</a>
+<a href="../chapters/review-window.html">Review window</a>
+<a href="../chapters/what-gets-parsed.html">What gets parsed</a>
+<a href="../chapters/saving-to-google-contacts.html">Saving to Google Contacts</a>
+<a href="../chapters/other-ways-to-capture.html">Other ways to capture</a>
+<a href="../chapters/set-up-google-access.html">Set up Google access</a>
+<a href="../chapters/updating.html">Updating</a>
+<a href="../chapters/requirements.html">Requirements</a>
+<a href="../chapters/safety-and-security.html">Safety and security</a>
+<a href="../chapters/troubleshooting.html">Troubleshooting</a>
+<a href="../chapters/testing.html">Testing</a>
+<a href="../chapters/project-layout.html">Project layout</a>
+<a href="../chapters/license.html">License</a>
+<small>Guides</small>
+<a href="../chapters/changelog.html" aria-current="page">Changelog</a>
+<a href="../chapters/security-policy.html">Security policy</a>
+<a href="../chapters/contributing.html">Contributing</a>
+<a href="../chapters/architecture.html">Architecture</a>
+<a href="../chapters/troubleshooting-guide.html">Troubleshooting guide</a>
+<a href="../chapters/testing-log.html">Testing log</a>
+<a href="../chapters/research-notes.html">Research notes</a>
+<small>Source</small>
+<a href="https://github.com/flakd/flak-contact-capture">GitHub repository</a>
+</aside><main>
+<h1>Changelog</h1>
+<p>All notable changes. Versions follow <a href="https://semver.org">Semantic Versioning</a>.</p>
+<h2>[0.3.7] - 2026-12-17</h2>
+<h3>Fixed</h3>
+<ul>
+<li>A highlighted address such as &quot;45 Crossways Park Drive / Woodbury, NY / phone&quot; fills Address and Telephone only. City lines are no longer read as a name, street lines as a job title, and phone numbers are kept out of the address.</li>
+</ul>
+<h2>[0.3.6] - 2026-12-16</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Open saved contact</strong>: after saving exactly one contact, the link in the window opens that contact in Google Contacts.</li>
+<li>Signatures from other mail programs are read from the end of the clicked message when nothing is highlighted, and kept only when the name matches the sender.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Sender display names such as &quot;Marko Pantic | Ivy Exec&quot; give the right first name, last name and company.</li>
+<li>Email addresses in mailing footers (support, unsubscribe) no longer stop a signature from being used.</li>
+<li>Survey, referral and other links above the signature are no longer saved as websites.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>Documentation reorganized: README, changelog, security policy, contributing notes, architecture and troubleshooting guides. Test and research notes moved to <code>docs/</code>.</li>
+</ul>
+<h2>[0.3.5] - 2026-12-16</h2>
+<h3>Added</h3>
+<ul>
+<li>The review window opens beside the click on Gmail and approved sites, otherwise on the Chrome window&#39;s screen.</li>
+<li>Repeated captures reuse, move and refresh one review window instead of opening new ones.</li>
+<li>Links whose text hides the address (for example &quot;LinkedIn&quot;) are saved by their real address.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Signature title, department and company are found when a <code>--</code> line or message text sits above the signature.</li>
+<li>Plain-text second websites, such as a LinkedIn address, are kept.</li>
+<li>Gmail tabs left open after an extension reload no longer log &quot;Extension context invalidated&quot; errors.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>Renamed to Flak Contact Capture.</li>
+</ul>
+<h2>[0.3.4] - 2026-12-16</h2>
+<h3>Added</h3>
+<ul>
+<li>Department and a second website in the review form and in Google Contacts.</li>
+<li>&quot;Name | Title | Department | Company&quot; signature lines, linked websites and &quot;This email was sent by&quot; addresses.</li>
+</ul>
+<h2>[0.3.3] - 2026-12-16</h2>
+<h3>Added</h3>
+<ul>
+<li>Saving a contact that already exists fills only its empty fields and adds new phone numbers and websites.</li>
+<li>Contacts matching one email more than once are left unchanged and reported.</li>
+</ul>
+<h2>[0.3.2] - 2026-12-16</h2>
+<h3>Fixed</h3>
+<ul>
+<li>The p: label means telephone. International numbers and linked email addresses are recognized.</li>
+</ul>
+<h2>[0.3.1] - 2026-12-16</h2>
+<h3>Added</h3>
+<ul>
+<li>Job titles are found on the line above or below the name, even without a role keyword.</li>
+</ul>
+<h2>[0.3.0] - 2026-12-16</h2>
+<h3>Fixed</h3>
+<ul>
+<li>Contact field masks for Google saves; common job titles are recognized and Google&#39;s save reply is checked.</li>
+</ul>
+<h2>[0.2.1] - 2026-12-16</h2>
+<h3>Added</h3>
+<ul>
+<li>Save progress and errors appear beside the button; rows stay queued after a failed save.</li>
+</ul>
+<h2>[0.2.0] - 2026-12-15</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Capture contact</strong> opens a review window and maps structured fields to Google Contacts.</li>
+</ul>
+<h2>[0.1.1] - 2026-12-15</h2>
+<h3>Fixed</h3>
+<ul>
+<li>Gmail messages can be captured again, including when Gmail reuses a message container.</li>
+</ul>
+<h2>[0.1.0] - 2026-12-15</h2>
+<p>First private build.</p>
+<h3>Added</h3>
+<ul>
+<li>Gmail header collection, selected-text and copy capture, review queue and Google Contacts saving.</li>
+</ul>
+
+<footer><a href="../chapters/license.html">← License</a><a href="../chapters/security-policy.html">Security policy →</a></footer></main><script>
+const menu=document.getElementById('menu');menu.onclick=()=>menu.setAttribute('aria-expanded',document.querySelector('aside').classList.toggle('open'));
+</script></body></html>

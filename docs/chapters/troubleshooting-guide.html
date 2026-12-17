@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FCC · Troubleshooting guide</title><style>
+:root{color-scheme:light;--nav:#12314c;--accent:#006e69;--paper:#f0f5fa;--ink:#142e45}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:grid;grid-template-columns:270px minmax(0,1fr);background:var(--paper);color:var(--ink);font:16px/1.55 "Segoe UI",Arial,sans-serif}a{color:var(--accent)}aside{overflow:auto;background:var(--nav);color:white;padding:18px 12px}aside strong{display:block;padding:4px 10px 14px;font-size:1.1rem}aside small{display:block;padding:14px 10px 4px;color:#9fc0d8;text-transform:uppercase;letter-spacing:.05em;font-size:.75rem}aside a{display:block;padding:7px 10px;border-radius:5px;color:#e8f4fa;text-decoration:none}aside a:hover,aside a[aria-current=page]{background:#ffffff20;color:white}main{overflow:auto;min-width:0;padding:24px clamp(18px,4vw,56px)}main>*{max-width:1100px}h1,h2,h3{line-height:1.2}h1{font-size:2.2rem}table{border-collapse:collapse;width:100%;background:white;margin:1em 0 2em}td,th{padding:.7em .85em;text-align:left;vertical-align:top;border-bottom:1px solid #ccd9e5;overflow-wrap:anywhere}th{background:var(--nav);color:white}code{background:#dde8f1;padding:.1em .3em;border-radius:4px}pre{background:#10243a;color:#e8f4fa;padding:14px;border-radius:8px;overflow:auto}pre code{background:none;padding:0}blockquote{margin:1em 0;padding:.5em 1em;border-left:4px solid var(--accent);background:white}li{margin:.35em 0}#menu{display:none}footer{display:flex;justify-content:space-between;margin:28px 0 8px;padding-top:14px;border-top:1px solid #ccd9e5}@media(max-width:760px){body{display:block;height:auto}#menu{display:block;position:sticky;top:0;z-index:3;border:0;width:100%;text-align:left;background:var(--nav);color:white;padding:12px 16px;font-size:1rem}aside{display:none;position:sticky;top:44px;z-index:2;max-height:60vh}aside.open{display:block}main{padding:20px 16px;overflow-x:auto}}
+</style></head><body><button id="menu" aria-expanded="false">☰ &nbsp; Chapters</button><aside><strong>Flak Contact Capture</strong>
+<a href="../index.html">Overview</a>
+<a href="../chapters/quick-start.html">Quick start</a>
+<a href="../chapters/feature-outline.html">Feature outline</a>
+<a href="../chapters/right-click-capture.html">Right-click capture</a>
+<a href="../chapters/review-window.html">Review window</a>
+<a href="../chapters/what-gets-parsed.html">What gets parsed</a>
+<a href="../chapters/saving-to-google-contacts.html">Saving to Google Contacts</a>
+<a href="../chapters/other-ways-to-capture.html">Other ways to capture</a>
+<a href="../chapters/set-up-google-access.html">Set up Google access</a>
+<a href="../chapters/updating.html">Updating</a>
+<a href="../chapters/requirements.html">Requirements</a>
+<a href="../chapters/safety-and-security.html">Safety and security</a>
+<a href="../chapters/troubleshooting.html">Troubleshooting</a>
+<a href="../chapters/testing.html">Testing</a>
+<a href="../chapters/project-layout.html">Project layout</a>
+<a href="../chapters/license.html">License</a>
+<small>Guides</small>
+<a href="../chapters/changelog.html">Changelog</a>
+<a href="../chapters/security-policy.html">Security policy</a>
+<a href="../chapters/contributing.html">Contributing</a>
+<a href="../chapters/architecture.html">Architecture</a>
+<a href="../chapters/troubleshooting-guide.html" aria-current="page">Troubleshooting guide</a>
+<a href="../chapters/testing-log.html">Testing log</a>
+<a href="../chapters/research-notes.html">Research notes</a>
+<small>Source</small>
+<a href="https://github.com/flakd/flak-contact-capture">GitHub repository</a>
+</aside><main>
+<h1>Troubleshooting</h1>
+<p>Start here. The most common fix: reload the extension at <code>chrome://extensions</code>, then refresh every Gmail tab.</p>
+<h2>Loading</h2>
+<p><strong>&quot;Manifest file is missing or unreadable&quot;</strong> - you chose the project folder. Choose its <strong><code>dist</code></strong> folder.</p>
+<p><strong>The extension ID is not akcmmoiilandlkgnjbnfodloopdihpbg</strong> - <code>public.key</code> was changed or a different folder was
+loaded. Google sign-in only works with that ID.</p>
+<p><strong>&quot;Preview only. Configure client.txt and rebuild.&quot;</strong> - follow <a href="set-up-google-access.html">Set up Google access</a>.</p>
+<h2>Capturing</h2>
+<p><strong>&quot;Uncaught Error: Extension context invalidated&quot; in an old build</strong> - the Gmail tab was open before the extension
+was reloaded. Refresh the tab. Version 0.3.5 and later stay silent, but still need the refresh to work.</p>
+<p><strong>Only name and company are filled, from the sender line</strong> - the signature was not used. Refresh Gmail and try
+again. If it still fails, highlight the signature from the name down through the address, then right-click.</p>
+<p><strong>&quot;Right-click inside an expanded Gmail message.&quot;</strong> - open the message so its body shows, then right-click inside it.</p>
+<p><strong>Gmail shows its own menu</strong> - right-click a blank part of the message body.</p>
+<p><strong>A website or email is missing or wrong</strong> - only links inside the signature block are used. Edit the field before
+saving.</p>
+<h2>Review window</h2>
+<p><strong>It opens in a corner instead of beside the pointer</strong> - on sites without copy capture the click position is not
+available, so it opens on the Chrome window&#39;s screen. On Gmail, refresh the tab.</p>
+<p><strong>A capture did not appear</strong> - the window refreshes after each capture; scroll down or check the status line.</p>
+<h2>Saving</h2>
+<p><strong>&quot;Account changed. Connect again.&quot;</strong> - Chrome is signed in to a different Google account than before. Use a
+separate Chrome profile per account.</p>
+<p><strong>Already present</strong> - a contact with that email exists and had no empty fields to fill.</p>
+<p><strong>&quot;Google did not confirm...&quot;</strong> - check Google Contacts before retrying, to avoid a duplicate.</p>
+<p><strong>Google HTTP 403 or 404</strong> - check the OAuth client, test users and enabled APIs in Google Cloud, and that Gmail is
+signed in to the same account as Chrome.</p>
+<h2>Still stuck?</h2>
+<p>Note the extension version, Chrome version, the steps and the status message, remove personal details, and report it
+as described in <a href="contributing.html">CONTRIBUTING.md</a>.</p>
+
+<footer><a href="../chapters/architecture.html">← Architecture</a><a href="../chapters/testing-log.html">Testing log →</a></footer></main><script>
+const menu=document.getElementById('menu');menu.onclick=()=>menu.setAttribute('aria-expanded',document.querySelector('aside').classList.toggle('open'));
+</script></body></html>

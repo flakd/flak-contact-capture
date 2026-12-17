@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FCC · Architecture</title><style>
+:root{color-scheme:light;--nav:#12314c;--accent:#006e69;--paper:#f0f5fa;--ink:#142e45}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:grid;grid-template-columns:270px minmax(0,1fr);background:var(--paper);color:var(--ink);font:16px/1.55 "Segoe UI",Arial,sans-serif}a{color:var(--accent)}aside{overflow:auto;background:var(--nav);color:white;padding:18px 12px}aside strong{display:block;padding:4px 10px 14px;font-size:1.1rem}aside small{display:block;padding:14px 10px 4px;color:#9fc0d8;text-transform:uppercase;letter-spacing:.05em;font-size:.75rem}aside a{display:block;padding:7px 10px;border-radius:5px;color:#e8f4fa;text-decoration:none}aside a:hover,aside a[aria-current=page]{background:#ffffff20;color:white}main{overflow:auto;min-width:0;padding:24px clamp(18px,4vw,56px)}main>*{max-width:1100px}h1,h2,h3{line-height:1.2}h1{font-size:2.2rem}table{border-collapse:collapse;width:100%;background:white;margin:1em 0 2em}td,th{padding:.7em .85em;text-align:left;vertical-align:top;border-bottom:1px solid #ccd9e5;overflow-wrap:anywhere}th{background:var(--nav);color:white}code{background:#dde8f1;padding:.1em .3em;border-radius:4px}pre{background:#10243a;color:#e8f4fa;padding:14px;border-radius:8px;overflow:auto}pre code{background:none;padding:0}blockquote{margin:1em 0;padding:.5em 1em;border-left:4px solid var(--accent);background:white}li{margin:.35em 0}#menu{display:none}footer{display:flex;justify-content:space-between;margin:28px 0 8px;padding-top:14px;border-top:1px solid #ccd9e5}@media(max-width:760px){body{display:block;height:auto}#menu{display:block;position:sticky;top:0;z-index:3;border:0;width:100%;text-align:left;background:var(--nav);color:white;padding:12px 16px;font-size:1rem}aside{display:none;position:sticky;top:44px;z-index:2;max-height:60vh}aside.open{display:block}main{padding:20px 16px;overflow-x:auto}}
+</style></head><body><button id="menu" aria-expanded="false">☰ &nbsp; Chapters</button><aside><strong>Flak Contact Capture</strong>
+<a href="../index.html">Overview</a>
+<a href="../chapters/quick-start.html">Quick start</a>
+<a href="../chapters/feature-outline.html">Feature outline</a>
+<a href="../chapters/right-click-capture.html">Right-click capture</a>
+<a href="../chapters/review-window.html">Review window</a>
+<a href="../chapters/what-gets-parsed.html">What gets parsed</a>
+<a href="../chapters/saving-to-google-contacts.html">Saving to Google Contacts</a>
+<a href="../chapters/other-ways-to-capture.html">Other ways to capture</a>
+<a href="../chapters/set-up-google-access.html">Set up Google access</a>
+<a href="../chapters/updating.html">Updating</a>
+<a href="../chapters/requirements.html">Requirements</a>
+<a href="../chapters/safety-and-security.html">Safety and security</a>
+<a href="../chapters/troubleshooting.html">Troubleshooting</a>
+<a href="../chapters/testing.html">Testing</a>
+<a href="../chapters/project-layout.html">Project layout</a>
+<a href="../chapters/license.html">License</a>
+<small>Guides</small>
+<a href="../chapters/changelog.html">Changelog</a>
+<a href="../chapters/security-policy.html">Security policy</a>
+<a href="../chapters/contributing.html">Contributing</a>
+<a href="../chapters/architecture.html" aria-current="page">Architecture</a>
+<a href="../chapters/troubleshooting-guide.html">Troubleshooting guide</a>
+<a href="../chapters/testing-log.html">Testing log</a>
+<a href="../chapters/research-notes.html">Research notes</a>
+<small>Source</small>
+<a href="https://github.com/flakd/flak-contact-capture">GitHub repository</a>
+</aside><main>
+<h1>Architecture</h1>
+<h2>Parts</h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Runs in</th>
+<th>Job</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="https://github.com/flakd/flak-contact-capture/blob/main/worker.js">worker.js</a></td>
+<td>Background service worker</td>
+<td>Context menu, review queue, Google calls, review window placement and reuse. All state changes and writes are serialized through one queue.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/flakd/flak-contact-capture/blob/main/gmail.js">gmail.js</a></td>
+<td>Gmail tabs</td>
+<td>Detects expanded messages, reports highlights, the right-click position, and on request the selection, marked signature or message ending with link addresses.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/flakd/flak-contact-capture/blob/main/copy.js">copy.js</a></td>
+<td>Sites you approve</td>
+<td>Reports trusted copy events and the right-click position.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/flakd/flak-contact-capture/blob/main/parse.js">parse.js</a></td>
+<td>Worker</td>
+<td>Parses address headers and signature text.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/flakd/flak-contact-capture/blob/main/google.js">google.js</a></td>
+<td>Worker</td>
+<td>Gmail metadata, People API search, create and update.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/flakd/flak-contact-capture/blob/main/window-position.js">window-position.js</a></td>
+<td>Worker</td>
+<td>Keeps the review window beside the pointer and inside one screen.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/flakd/flak-contact-capture/blob/main/panel.js">panel.js</a></td>
+<td>Popup and review window</td>
+<td>Shows and edits the queue; renders all text through DOM properties.</td>
+</tr>
+</tbody></table>
+<h2>Right-click capture flow</h2>
+<pre><code>Right-click in Gmail
+ ├─ gmail.js  contextmenu (trusted) ── capturePosition {x, y, screen} ──► worker stores it for this tab (30 s)
+ └─ Chrome menu &quot;Capture contact&quot; ──► worker.onClicked
+      ├─ queue: context capture
+      │    ├─ ask gmail.js for captureTarget (falls back to a one-time activeTab script)
+      │    │     returns: message IDs, selection + links, marked signature + links,
+      │    │              or the message ending + link labels (no selection, no marked signature)
+      │    ├─ Gmail API: From / To / Cc / Bcc for those IDs
+      │    ├─ parse.signature(text, sender email, links)
+      │    │     unmarked ending is kept only when the parsed name matches the sender
+      │    └─ merge rows by email, save session state, notify the review window
+      └─ review window: waits briefly for the click position, then
+           reuse the stored window (move + focus) or create one; on refusal fall back to the
+           Chrome window&#39;s screen, then to focus only
+</code></pre>
+<h2>Signature parsing</h2>
+<ol>
+<li>Find the first &quot;Name | Title | ...&quot; line anywhere in the text. Text above it is treated as message, not signature.</li>
+<li>Emails: only from the signature block, excluding &quot;This email was sent by&quot; and unsubscribe footers. If several
+remain and one is the sender&#39;s, use the sender&#39;s.</li>
+<li>Websites: links in the signature block, plain-text URLs in it, and link addresses whose visible text appears in
+it. Map and unsubscribe links are dropped.</li>
+<li>Phones by label, address from labels, street lines or the mailing footer.</li>
+<li>Without a pipe line, the name is the first name-like line; the title is the line below or above it.</li>
+</ol>
+<h2>Saving</h2>
+<p>For each reviewed row: look up the email in a 60-second contact index. No match creates a contact and checks
+Google&#39;s reply. One match fetches the contact with its version and patches only empty fields. Several matches are
+skipped. When exactly one contact was created or updated, the review window links straight to it.</p>
+
+<footer><a href="../chapters/contributing.html">← Contributing</a><a href="../chapters/troubleshooting-guide.html">Troubleshooting guide →</a></footer></main><script>
+const menu=document.getElementById('menu');menu.onclick=()=>menu.setAttribute('aria-expanded',document.querySelector('aside').classList.toggle('open'));
+</script></body></html>
