@@ -661,3 +661,12 @@ test("long Gmail message body keeps only the signature block links", () => {
   assert.equal(row.website2, "https://www.linkedin.com/ivy-exec");
   assert.equal(row.address, "49 W 38th St, 12a, New York City, NY 10018");
 });
+
+test("address-only selection is not read as a name or title", () => {
+  const [c] = signature("45 Crossways Park Drive\nWoodbury, NY\n516-536-2800");
+  assert.equal(c.firstName, "");
+  assert.equal(c.lastName, "");
+  assert.equal(c.title, "");
+  assert.equal(c.address, "45 Crossways Park Drive, Woodbury, NY");
+  assert.equal(c.phone, "+15165362800");
+});
