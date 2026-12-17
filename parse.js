@@ -166,6 +166,8 @@ export function signature(text, fallbackEmail = "", hrefs = []) {
     "science",
   ]);
   const looksLikeName = (value) => {
+    // "Woodbury, NY" is a city line, not a name.
+    if (/,./.test(value.replace(/,$/, ""))) return false;
     const parts = value.replace(/,$/, "").split(/\s+/);
     if (parts.some((word) => !/^\p{Lu}/u.test(word))) return false;
     return (
@@ -253,6 +255,7 @@ export function signature(text, fallbackEmail = "", hrefs = []) {
       line,
     ) &&
     !/@|(?:https?:|www\.)/i.test(line) &&
+    !postal([line]) &&
     !findPhoneNumbersInText(line, "US").length;
   const beforeName =
     candidateNameIndex > 0 ? lines[candidateNameIndex - 1] : "";
@@ -340,6 +343,7 @@ function postal(lines) {
     ),
   ];
   for (const line of lines.slice(start + 1, start + 4)) {
+    if (findPhoneNumbersInText(line, "US").length) break;
     if (
       !parts[0] ||
       /^(?:suite|ste\.?|floor|fl\.?|unit|apt|#|USA$|United States|Canada$|UK$)|^\d+(?:st|nd|rd|th) floor|^\d+[a-z]?\b|^[\p{L} .'-]+,\s*[\p{L} .'-]+(?:\s+\d{4,6})?|^[\p{L} .'-]+,\s*[A-Z]{2}\s+\d{5}/iu.test(
