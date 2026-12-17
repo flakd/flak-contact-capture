@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FCC · Updating</title><style>
+:root{color-scheme:light;--nav:#12314c;--accent:#006e69;--paper:#f0f5fa;--ink:#142e45}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:grid;grid-template-columns:270px minmax(0,1fr);background:var(--paper);color:var(--ink);font:16px/1.55 "Segoe UI",Arial,sans-serif}a{color:var(--accent)}aside{overflow:auto;background:var(--nav);color:white;padding:18px 12px}aside strong{display:block;padding:4px 10px 14px;font-size:1.1rem}aside small{display:block;padding:14px 10px 4px;color:#9fc0d8;text-transform:uppercase;letter-spacing:.05em;font-size:.75rem}aside a{display:block;padding:7px 10px;border-radius:5px;color:#e8f4fa;text-decoration:none}aside a:hover,aside a[aria-current=page]{background:#ffffff20;color:white}main{overflow:auto;min-width:0;padding:24px clamp(18px,4vw,56px)}main>*{max-width:1100px}h1,h2,h3{line-height:1.2}h1{font-size:2.2rem}table{border-collapse:collapse;width:100%;background:white;margin:1em 0 2em}td,th{padding:.7em .85em;text-align:left;vertical-align:top;border-bottom:1px solid #ccd9e5;overflow-wrap:anywhere}th{background:var(--nav);color:white}code{background:#dde8f1;padding:.1em .3em;border-radius:4px}pre{background:#10243a;color:#e8f4fa;padding:14px;border-radius:8px;overflow:auto}pre code{background:none;padding:0}blockquote{margin:1em 0;padding:.5em 1em;border-left:4px solid var(--accent);background:white}li{margin:.35em 0}#menu{display:none}footer{display:flex;justify-content:space-between;margin:28px 0 8px;padding-top:14px;border-top:1px solid #ccd9e5}@media(max-width:760px){body{display:block;height:auto}#menu{display:block;position:sticky;top:0;z-index:3;border:0;width:100%;text-align:left;background:var(--nav);color:white;padding:12px 16px;font-size:1rem}aside{display:none;position:sticky;top:44px;z-index:2;max-height:60vh}aside.open{display:block}main{padding:20px 16px;overflow-x:auto}}
+</style></head><body><button id="menu" aria-expanded="false">☰ &nbsp; Chapters</button><aside><strong>Flak Contact Capture</strong>
+<a href="../index.html">Overview</a>
+<a href="../chapters/quick-start.html">Quick start</a>
+<a href="../chapters/feature-outline.html">Feature outline</a>
+<a href="../chapters/right-click-capture.html">Right-click capture</a>
+<a href="../chapters/review-window.html">Review window</a>
+<a href="../chapters/what-gets-parsed.html">What gets parsed</a>
+<a href="../chapters/saving-to-google-contacts.html">Saving to Google Contacts</a>
+<a href="../chapters/other-ways-to-capture.html">Other ways to capture</a>
+<a href="../chapters/set-up-google-access.html">Set up Google access</a>
+<a href="../chapters/updating.html" aria-current="page">Updating</a>
+<a href="../chapters/requirements.html">Requirements</a>
+<a href="../chapters/safety-and-security.html">Safety and security</a>
+<a href="../chapters/troubleshooting.html">Troubleshooting</a>
+<a href="../chapters/testing.html">Testing</a>
+<a href="../chapters/project-layout.html">Project layout</a>
+<a href="../chapters/license.html">License</a>
+<small>Guides</small>
+<a href="../chapters/changelog.html">Changelog</a>
+<a href="../chapters/security-policy.html">Security policy</a>
+<a href="../chapters/contributing.html">Contributing</a>
+<a href="../chapters/architecture.html">Architecture</a>
+<a href="../chapters/troubleshooting-guide.html">Troubleshooting guide</a>
+<a href="../chapters/testing-log.html">Testing log</a>
+<a href="../chapters/research-notes.html">Research notes</a>
+<small>Source</small>
+<a href="https://github.com/flakd/flak-contact-capture">GitHub repository</a>
+</aside><main>
+<h2>Updating</h2>
+<ol>
+<li>Run <code>npm.cmd run build</code> (or unzip a release zip over <code>dist</code>).</li>
+<li>In <code>chrome://extensions</code>, click reload on Flak Contact Capture.</li>
+<li><strong>Refresh every open Gmail tab.</strong> Tabs opened before the reload keep a disconnected copy of the old page script:
+it stays silent, but pointer placement, unmarked signatures and automatic collection only work after a refresh.</li>
+</ol>
+<p>Reloading the extension also clears the review queue and turns auto-save off.</p>
+<hr>
+
+<footer><a href="../chapters/set-up-google-access.html">← Set up Google access</a><a href="../chapters/requirements.html">Requirements →</a></footer></main><script>
+const menu=document.getElementById('menu');menu.onclick=()=>menu.setAttribute('aria-expanded',document.querySelector('aside').classList.toggle('open'));
+</script></body></html>
