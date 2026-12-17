@@ -20,6 +20,7 @@ Only the latest build gets security fixes.
 | Risk | What the extension does |
 |---|---|
 | Unwanted contact writes | Manual captures are only queued. Auto-save is off by default, creates new contacts only, and resets on browser restart or extension reload. |
+| Duplicate contacts | Every row is checked by phone, email, name and street address. Shared phones and company mailboxes need a matching name; name-only or address-only matches wait for your choice. |
 | Overwriting good data | Matching contacts only gain empty fields. Google's contact version is checked before each update; several matches are left alone. |
 | A misleading signature or sender | Fields are shown as text for review. Unmarked signatures are used only when the name matches the sender. Footer and quoted content is skipped. |
 | Messages from web pages | The worker checks the sending extension, page origin, approved copy registration and message ID. Click positions are checked for range, age and tab. |
