@@ -8,6 +8,9 @@ never overwritten: only empty fields are filled in.
 
 Version 0.3.7 is a private test build.
 
+**📖 Read the full guide: [flakd.github.io/flak-contact-capture](https://flakd.github.io/flak-contact-capture/)** —
+the same chapters as below, with a left-hand chapter menu.
+
 ---
 
 ## Contents
@@ -215,7 +218,8 @@ account. Results by version are in [docs/TESTING.md](docs/TESTING.md).
 | `panel.html`, `panel.js`, `panel.css` | Popup and review window. |
 | `build.js` | Builds `dist` and the manifest. |
 | `core.test.js`, `browser.js` | Unit and browser tests. |
-| `docs/` | [Architecture](docs/ARCHITECTURE.md), [troubleshooting](docs/TROUBLESHOOTING.md), [testing](docs/TESTING.md), [research](docs/RESEARCH.md). |
+| `docs/` | HTML guide (`index.html`, `chapters/`, published as GitHub Pages), [architecture](docs/ARCHITECTURE.md), [troubleshooting](docs/TROUBLESHOOTING.md), [testing](docs/TESTING.md), [research](docs/RESEARCH.md). |
+| `tools/build-docs.mjs` | Builds the HTML guide from the Markdown files: `npm run docs`. |
 | [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md) | Project records. |
 
 ---
