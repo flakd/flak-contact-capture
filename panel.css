@@ -132,3 +132,20 @@ footer #status {
   flex: 0 0 100%;
   margin: 0;
 }
+.duplicate {
+  grid-column: 1 / -1;
+  border: 1px solid #d9a400;
+  background: #fff7dc;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.duplicate p {
+  margin: 0 0 6px;
+}
+.duplicate label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 12px;
+  font-weight: 600;
+}
