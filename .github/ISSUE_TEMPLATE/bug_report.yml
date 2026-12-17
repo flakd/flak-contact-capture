@@ -1,0 +1,36 @@
+name: Bug report
+description: Something in Flak Contact Capture does not work.
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Remove real names, e-mail addresses, phone numbers and message text before attaching anything.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options: [Right-click capture, Wrong or missing fields, Review window, Saving to Google Contacts, Setup / loading, Not sure]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what you got. Exact error text helps most.
+    validations: { required: true }
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample text
+      description: The signature or selected text that parsed wrongly, with personal details replaced by made-up ones.
+  - type: input
+    id: version
+    attributes:
+      label: Extension version
+      description: Shown at chrome://extensions
+    validations: { required: true }
+  - type: input
+    id: chrome
+    attributes:
+      label: Chrome version

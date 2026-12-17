@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting guide
+    url: https://github.com/flakd/flak-contact-capture/blob/main/docs/TROUBLESHOOTING.md
+    about: Most problems (menu missing, wrong fields, review window, saving) are covered here.
+  - name: Security problem
+    url: https://github.com/flakd/flak-contact-capture/security/advisories/new
+    about: Please report security issues privately, not as a public issue.
