@@ -6,7 +6,7 @@ right-click a message, check the details in a small review window, and save.
 Nothing is saved until you click **Save to Google Contacts** (unless you switch on auto-save). Existing contacts are
 never overwritten: only empty fields are filled in.
 
-Version 0.3.7 is a private test build.
+Version 0.3.8 is a private test build.
 
 **📖 Read the full guide: [flakd.github.io/flak-contact-capture](https://flakd.github.io/flak-contact-capture/)** —
 the same chapters as below, with a left-hand chapter menu.
@@ -116,10 +116,21 @@ addresses.
 ## Saving to Google Contacts
 
 - Click **Save to Google Contacts**. The account shown at the top of the window is the one written to.
-- For each row, an exact email match is looked up first:
-  - **No match:** a new contact is created and Google's reply is checked before it counts as saved.
-  - **One match:** only empty fields are filled. Extra phone numbers and websites are added; nothing is replaced.
-  - **Several matches:** the contact is left alone and reported.
+- Each row is checked against **all** your saved contacts by phone, email, name and street address:
+
+  | Match | What happens |
+  |---|---|
+  | **Personal email** matches one contact | Same person: only empty fields are filled. |
+  | **Phone** matches one contact, with no different name or personal email | Same person: only empty fields are filled, and a new email is added. |
+  | **Company mailbox** (info@, sales@, support@, no-reply@ and similar) with the **same name** | Same person. |
+  | Same phone or company mailbox but a **different name or personal email** | A colleague: a new contact is created. |
+  | Only the **name** or **street address** matches, or several contacts match | Nothing is saved yet. The row shows **Possible duplicate** with a link to that contact; pick **Save as new** or **Add to this contact** and save again. |
+  | Nothing matches | A new contact is created and Google's reply is checked before it counts as saved. |
+
+- Nothing already saved is ever replaced: extra phone numbers, emails and websites are added beside the old ones.
+- Phone numbers match whatever their format; names ignore case and accents; addresses compare the street number and
+  name, so "Drive" and "Dr" are the same.
+- **Auto-save** only creates new contacts; it never edits or merges.
 - The result appears above the button: Created, Updated and Already present, with the account.
 - **Open saved contact:** when exactly one contact was created or updated, the link at the top opens that contact.
   Otherwise it opens Google Contacts.
@@ -213,6 +224,7 @@ account. Results by version are in [docs/TESTING.md](docs/TESTING.md).
 | `gmail.js` | Gmail page script: expanded messages, selection, signatures, click position. |
 | `copy.js` | Optional copy-capture script for sites you approve. |
 | `parse.js` | Header and signature parsing. |
+| `dedupe.js` | Duplicate checks by phone, email, name and street address. |
 | `google.js` | Gmail and People API requests. |
 | `window-position.js` | Review window placement. |
 | `panel.html`, `panel.js`, `panel.css` | Popup and review window. |
