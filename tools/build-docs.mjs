@@ -25,6 +25,7 @@ const guides = [
   ["CHANGELOG.md", "Changelog", "changelog"],
   ["SECURITY.md", "Security policy", "security-policy"],
   ["CONTRIBUTING.md", "Contributing", "contributing"],
+  ["CLA.md", "Contributor License Agreement", "cla"],
   ["docs/ARCHITECTURE.md", "Architecture", "architecture"],
   ["docs/TROUBLESHOOTING.md", "Troubleshooting guide", "troubleshooting-guide"],
   ["docs/TESTING.md", "Testing log", "testing-log"],
