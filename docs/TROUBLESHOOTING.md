@@ -38,7 +38,13 @@ available, so it opens on the Chrome window's screen. On Gmail, refresh the tab.
 **"Account changed. Connect again."** - Chrome is signed in to a different Google account than before. Use a
 separate Chrome profile per account.
 
-**Already present** - a contact with that email exists and had no empty fields to fill.
+**Already present** - a matching contact exists and had no empty fields to fill.
+
+**Possible duplicate** - only the name or street address matched, or several contacts matched. Open the linked
+contact, then pick **Save as new** or **Add to this contact** and save again. **Skip for now** leaves it in review.
+
+**Can't find a saved contact that has no name or email** - search Google Contacts for the phone number (digits
+only, for example `5165362800`). Contacts with no name are listed under their phone number.
 
 **"Google did not confirm..."** - check Google Contacts before retrying, to avoid a duplicate.
 
