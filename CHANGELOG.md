@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.7] - 2026-12-17
+
+### Fixed
+- A highlighted address such as "45 Crossways Park Drive / Woodbury, NY / phone" fills Address and Telephone only. City lines are no longer read as a name, street lines as a job title, and phone numbers are kept out of the address.
+
 ## [0.3.6] - 2026-12-16
 
 ### Added
