@@ -1,6 +1,12 @@
 # Contributing
 
-This is a private project maintained by Flak (flakd). Changes follow the rules below.
+Thanks for helping. Bug reports, ideas and pull requests are all welcome. FCC is maintained by Flak (flakd).
+
+## License and CLA
+FCC is GPL-3.0 ([LICENSE](LICENSE)). Contributions are accepted under the Harmony
+[Contributor License Agreement](CLA.md). You sign by ticking the CLA box in the pull request template: no extra tool or
+account is needed. You keep the copyright in
+your work. If any part comes from someone else, name its source and license in the pull request.
 
 ## Reporting a problem
 1. Check [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
