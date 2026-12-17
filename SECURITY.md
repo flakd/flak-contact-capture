@@ -5,7 +5,8 @@ problems matter. Thank you for reporting them responsibly.
 
 ## Report a vulnerability
 
-This is a private project. Report problems directly to the maintainer, Flak (flakd), and not in any public place.
+**Do not open a public issue.** Use GitHub's private reporting:
+[Report a vulnerability](https://github.com/flakd/flak-contact-capture/security/advisories/new).
 
 Include: what an attacker can do, the steps, the Chrome version, and the extension version (shown at
 `chrome://extensions`).
