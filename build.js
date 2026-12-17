@@ -18,7 +18,8 @@ await build({
   outdir: "dist",
   minify: true,
 });
-for (const f of ["panel.html", "panel.css"]) fs.copyFileSync(f, "dist/" + f);
+for (const f of ["panel.html", "panel.css", "LICENSE"])
+  fs.copyFileSync(f, "dist/" + f);
 fs.writeFileSync(
   "dist/NOTICE.txt",
   [
