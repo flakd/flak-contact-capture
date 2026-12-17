@@ -2,6 +2,16 @@
 
 All notable changes. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.8] - 2026-12-17
+
+### Added
+- **Duplicate check on every field:** captures are matched to saved contacts by phone, email, name and street
+  address, not only email. Contacts found by phone are now updated too.
+- **Colleagues stay separate:** the same company phone or a company mailbox (info@, sales@, support@, no-reply@ and
+  many more) with a different name or personal email creates a new contact.
+- **Possible duplicate choice:** a name-only or address-only match, or several matches, stays in review with a link to
+  the contact and the choice **Save as new** or **Add to this contact**.
+
 ## [0.3.7] - 2026-12-17
 
 ### Fixed
