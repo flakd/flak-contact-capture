@@ -221,12 +221,22 @@ account. Results by version are in [docs/TESTING.md](docs/TESTING.md).
 | `docs/` | HTML guide (`index.html`, `chapters/`, published as GitHub Pages), [architecture](docs/ARCHITECTURE.md), [troubleshooting](docs/TROUBLESHOOTING.md), [testing](docs/TESTING.md), [research](docs/RESEARCH.md). |
 | `tools/build-docs.mjs` | Builds the HTML guide from the Markdown files: `npm run docs`. |
 | [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md) | Project records. |
+| [LICENSE](LICENSE), [CLA.md](CLA.md) | GPL-3.0 license and contributor agreement. |
+| `.github/` | Issue and pull request templates. |
 
 ---
 
 ## License
 
-Copyright (C) 2026 Flak (flakd). All rights reserved. Private project; not licensed for redistribution.
+Copyright (C) 2026 Flak (flakd).
+
+FCC is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License v3.0](LICENSE) as published by the Free Software Foundation. It comes with **no warranty**.
+See [LICENSE](LICENSE) for the full terms.
+
+Contributions are accepted under the Harmony [Contributor License Agreement](CLA.md), signed by ticking a box in the pull request. Contributors keep their copyright and grant
+the maintainer the rights needed to keep maintaining FCC, including releasing future versions under other terms.
+Releases already published under GPL-3.0 stay GPL-3.0.
 
 Bundled third-party code keeps its own licenses, shipped in `dist/NOTICE.txt`: email-addresses (MIT) and
 libphonenumber-js (MIT, with Apache-2.0 metadata from Google's libphonenumber).
