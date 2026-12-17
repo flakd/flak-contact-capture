@@ -96,7 +96,13 @@ try {
             })),
           },
         });
-      if (url.includes("/connections")) return Response.json({});
+      if (url.includes("/connections"))
+        return Response.json({
+          connections: writes.map((w, i) => ({
+            ...w,
+            resourceName: "people/c" + (i + 1),
+          })),
+        });
       if (url.includes("createContact")) {
         if (globalThis.rejectNext) {
           globalThis.rejectNext = false;
@@ -375,6 +381,32 @@ try {
   );
   console.log(
     "Explicit popup save sent structured fields only for the reviewed capture",
+  );
+  // Same name, different phone and no email: a possible duplicate the user decides on.
+  const popup = await browser.newPage();
+  await popup.goto(new URL("panel.html", worker.url()).href);
+  await popup.click("#clear");
+  await popup.fill("#clip", "Alex Harper\n+1 646 555 0123");
+  await popup.click("#parse");
+  await popup.locator("fieldset").first().waitFor();
+  await popup.click("#save");
+  const note = popup.locator(".duplicate").first();
+  await note.waitFor();
+  assert.match(await note.innerText(), /same name/);
+  assert.match(
+    await note.locator("a").getAttribute("href"),
+    /^https:\/\/contacts\.google\.com\/person\/c\d+$/,
+  );
+  const before = await worker.evaluate(() => writes.length);
+  await note.getByText("Save as new").click();
+  await popup.click("#save");
+  await popup.getByText(/Created 1/).waitFor();
+  assert.equal(await worker.evaluate(() => writes.length), before + 1);
+  assert.deepEqual(await worker.evaluate(() => writes.at(-1).phoneNumbers), [
+    { type: "work", value: "+16465550123" },
+  ]);
+  console.log(
+    "Possible duplicate by name waits for the user, then saves as new",
   );
 } finally {
   await browser.close();
