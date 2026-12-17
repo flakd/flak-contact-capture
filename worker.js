@@ -1,12 +1,6 @@
 import { signature, merge, contactKey } from "./parse.js";
-import {
-  index,
-  create,
-  message,
-  fillMissing,
-  findContactByEmail,
-  updateMissing,
-} from "./google.js";
+import { index, create, message, updateContact } from "./google.js";
+import { findMatch, rowEntry } from "./dedupe.js";
 import { popupBounds } from "./window-position.js";
 const store = chrome.storage.session;
 const popup = chrome.runtime.getURL("panel.html");
@@ -275,21 +269,54 @@ async function handle(m, sender) {
         updated = 0;
       const touched = [];
       state.contactLink = "";
+      let waiting = 0;
       for (const row of targets) {
         let outcome = "skipped";
-        if (await create(token, row, cache.keys)) {
-          saved++;
-          outcome = "created";
-          touched.push(row.email ? cache.keys.get(row.email) : null);
-        } else if (m.type === "save" && row.email) {
-          const contact = await findContactByEmail(token, row.email);
-          if (contact) {
-            if (await updateMissing(token, row, contact)) {
-              updated++;
-              outcome = "updated";
-              touched.push(contact.resourceName);
-            } else skipped++;
+        const choice = row.choice === "skip" ? "" : row.choice || "";
+        delete row.choice;
+        delete row.duplicate;
+        const match = choice ? null : findMatch(row, cache.keys.contacts);
+        const target = choice.startsWith("merge:")
+          ? choice.slice(6)
+          : match?.kind === "same"
+            ? match.resourceName
+            : "";
+        if (choice === "new" || match?.kind === "none") {
+          if (await create(token, row, cache.keys, choice === "new")) {
+            saved++;
+            outcome = "created";
+            touched.push(cache.keys.contacts.at(-1)?.resourceName);
           } else skipped++;
+        } else if (target && (m.type === "save" || match?.reason === "email")) {
+          // Auto-save never edits an existing contact found by phone alone.
+          if (m.type !== "save") skipped++;
+          else if (
+            await updateContact(
+              token,
+              row,
+              target,
+              match?.reason === "email" && !!row.email,
+            )
+          ) {
+            updated++;
+            outcome = "updated";
+            touched.push(target);
+            const known = cache.keys.contacts.find(
+              (c) => c.resourceName === target,
+            );
+            if (known)
+              for (const [k, v] of Object.entries(rowEntry(row)))
+                if (Array.isArray(v))
+                  known[k] = [...new Set([...known[k], ...v])];
+                else known[k] ||= v;
+          } else skipped++;
+        } else if (match?.kind === "possible" || match?.kind === "several") {
+          // Keep it in review: the user picks "Save as new" or "Add to this contact".
+          waiting++;
+          outcome = "waiting";
+          state.rows = state.rows.map((x) =>
+            contactKey(x) === contactKey(row) ? { ...x, duplicate: match } : x,
+          );
         } else skipped++;
         if (outcome === "created" || outcome === "updated")
           state.rows = state.rows.filter(
@@ -302,6 +329,7 @@ async function handle(m, sender) {
           updated +
           " · Already present " +
           skipped +
+          (waiting ? " · Check " + waiting + " possible duplicate(s)" : "") +
           " / " +
           state.email;
         await persist(state);
