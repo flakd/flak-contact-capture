@@ -1,3 +1,4 @@
+import { isGeneric, nameKey } from "./dedupe.js";
 import addresses from "email-addresses";
 import { findPhoneNumbersInText } from "libphonenumber-js/min";
 const pattern =
@@ -426,8 +427,13 @@ function splitName(name) {
   const lastName = comma ? comma[1] : tokens.length > 1 ? tokens.pop() : "";
   return { firstName: comma ? comma[2] : tokens.join(" "), lastName };
 }
+// Shared phones and company mailboxes can belong to several people, so the name
+// is part of the key unless the email is personal.
 export function contactKey(row) {
-  return row.email || row.phone || row.mobile || row.fax;
+  if (row.email && !isGeneric(row.email)) return row.email;
+  const base = row.email || row.phone || row.mobile || row.fax;
+  const name = nameKey(row.firstName, row.lastName);
+  return name ? base + "|" + name : base;
 }
 export function merge(old, items) {
   const rows = new Map();
