@@ -57,6 +57,10 @@ Run npm.cmd run check with the browser configured as described in the [README](.
 
 Parsing was checked against the exact strings Chromium returns for a Gmail-marked signature (innerText) and a highlighted message (getSelection), with and without a `--` line and message text above the signature. Both now give name, title, department, company, both websites and the postal address, and the sender email fallback is kept. Link addresses behind short link text are passed from Gmail. Unit tests cover these strings, display clamping and stale extension-context messaging. Isolated Chromium tests confirm a repeated right-click capture reuses, focuses and repositions the single review window. Live Gmail and Google account checks remain for the user.
 
+## Version 0.3.7
+
+44 unit tests and isolated Chromium integration passed. A new test covers a highlighted address-only selection from a web page: it gives the street and city as the address, the phone as Telephone, and no name or title. Live check on the original web page remains for the user.
+
 ## Version 0.3.6
 
 43 unit tests and isolated Chromium integration passed. A right-click without a selection now reads the end of the clicked message when Gmail has not marked a signature, and keeps it only when the parsed name matches the sender. Tests cover "Name | Company" sender display names, a long message with survey and referral links above the signature, and support or unsubscribe addresses in a mailing footer. The browser test checks that saving several contacts keeps the general Google Contacts link. Verified by the user in live Gmail on the Ivy Exec message: right-click without a selection filled every field. Opening the single saved contact directly still needs a live save to confirm.
