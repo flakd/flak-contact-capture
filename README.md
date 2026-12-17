@@ -6,7 +6,7 @@ right-click a message, check the details in a small review window, and save.
 Nothing is saved until you click **Save to Google Contacts** (unless you switch on auto-save). Existing contacts are
 never overwritten: only empty fields are filled in.
 
-Version 0.3.6 is a private test build.
+Version 0.3.7 is a private test build.
 
 ---
 
